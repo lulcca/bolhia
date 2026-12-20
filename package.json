@@ -8,6 +8,7 @@
     "dev:logs": "docker compose logs -f",
     "test:platform": "pnpm --filter platform test",
     "test:agent": "cd agent && uv run pytest",
+    "eval": "cd agent && uv run python -m evals.run",
     "db:generate": "pnpm --filter platform db:generate",
     "db:migrate": "pnpm --filter platform db:migrate"
   }

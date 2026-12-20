@@ -26,6 +26,10 @@ docker-compose    Postgres (with pgvector), shared by both, and Redis for the ra
   visitor message: question rewrite, RAG search (`retrieve`), model calls and tools. Emails and
   phone numbers are masked before leaving the server. Only `agent/app/tracing.py` knows Langfuse;
   the rest is standard OpenTelemetry emitted by Pydantic AI.
+- **Evals** (`pnpm eval`): 14 questions in `agent/evals/cases.py`, run against the real agent with a
+  fixed copy of the bakery docs. Scores: `retrieval_hit` (rule: the right section was found),
+  `answer_correct` (LLM judge with the docs) and `contact_request` (asks for a contact only when it
+  doesn't know). Each run is a Langfuse experiment, so runs can be compared side by side.
 - **Model configurable per agent** (provider + model in the table). Only OpenAI is enabled;
   the others show as "coming soon".
 
