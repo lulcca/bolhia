@@ -17,6 +17,7 @@ const agent = {
 }
 
 registerEndpoint(`/api/agents/${agent.id}`, () => agent)
+registerEndpoint(`/api/agents/${agent.id}/leads`, () => [])
 
 // Fake a logged-in user, otherwise the auth middleware redirects to /login.
 mockNuxtImport('useUserSession', () => () => ({ loggedIn: ref(true), user: ref({ name: 'Lucca' }) }))
@@ -27,5 +28,12 @@ describe('Agent page', () => {
 
     expect(wrapper.text()).toContain('Store support')
     expect(wrapper.text()).toContain('data-agent-id="agt_0123456789abcdef"')
+  })
+
+  it('has a Settings tab and a Leads tab', async () => {
+    const wrapper = await mountSuspended(AgentPage, { route: `/agents/${agent.id}` })
+
+    const tabs = wrapper.findAll('[role="tab"]').map(tab => tab.text())
+    expect(tabs).toEqual(['Settings', 'Leads'])
   })
 })

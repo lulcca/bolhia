@@ -30,6 +30,11 @@ async function copySnippet() {
   toast.add({ title: 'Script copied', color: 'success' })
 }
 
+const tabs = [
+  { label: 'Settings', icon: 'i-lucide-settings', slot: 'settings' as const },
+  { label: 'Leads', icon: 'i-lucide-inbox', slot: 'leads' as const }
+]
+
 const confirmDelete = ref(false)
 async function remove() {
   await $fetch(`/api/agents/${route.params.id}`, { method: 'DELETE' })
@@ -45,24 +50,36 @@ async function remove() {
       <h1 class="text-2xl font-semibold">{{ agent.name }}</h1>
     </div>
 
-    <UCard>
-      <template #header>
-        <p class="font-medium">Install on your site</p>
-        <p class="text-muted text-sm">Paste this script into your site's HTML, right before the closing &lt;/body&gt; tag.</p>
-      </template>
-      <div class="flex items-start gap-3">
-        <code class="flex-1 text-sm break-all bg-elevated rounded-md p-3">{{ snippet }}</code>
-        <UButton icon="i-lucide-copy" color="neutral" variant="outline" aria-label="Copy script" @click="copySnippet" />
-      </div>
-    </UCard>
+    <!-- unmount-on-hide=false keeps unsaved form edits when switching tabs -->
+    <UTabs :items="tabs" variant="link" :unmount-on-hide="false" class="w-full">
+      <template #settings>
+        <div class="flex flex-col gap-6 pt-4">
+          <UCard>
+            <template #header>
+              <p class="font-medium">Install on your site</p>
+              <p class="text-muted text-sm">Paste this script into your site's HTML, right before the closing &lt;/body&gt; tag.</p>
+            </template>
+            <div class="flex items-start gap-3">
+              <code class="flex-1 text-sm break-all bg-elevated rounded-md p-3">{{ snippet }}</code>
+              <UButton icon="i-lucide-copy" color="neutral" variant="outline" aria-label="Copy script" @click="copySnippet" />
+            </div>
+          </UCard>
 
-    <UCard>
-      <AgentForm :initial="agent" submit-label="Save changes" :loading="saving" @submit="save">
-        <template #actions>
-          <UButton color="error" variant="ghost" icon="i-lucide-trash" label="Delete" class="mr-auto" @click="confirmDelete = true" />
-        </template>
-      </AgentForm>
-    </UCard>
+          <UCard>
+            <AgentForm :initial="agent" submit-label="Save changes" :loading="saving" @submit="save">
+              <template #actions>
+                <UButton color="error" variant="ghost" icon="i-lucide-trash" label="Delete" class="mr-auto" @click="confirmDelete = true" />
+              </template>
+            </AgentForm>
+          </UCard>
+        </div>
+      </template>
+      <template #leads>
+        <div class="pt-4">
+          <AgentLeads :agent-id="agent.id" />
+        </div>
+      </template>
+    </UTabs>
 
     <UModal
       v-model:open="confirmDelete"
