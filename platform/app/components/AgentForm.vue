@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import type { FormSubmitEvent } from '@nuxt/ui'
+
+const props = defineProps<{
+  initial?: Partial<AgentData>
+  submitLabel: string
+  loading?: boolean
+}>()
+
+const emit = defineEmits<{ submit: [data: AgentData] }>()
+
+const state = reactive<AgentInput>({
+  name: props.initial?.name ?? '',
+  instructions: props.initial?.instructions ?? '',
+  documentation: props.initial?.documentation ?? '',
+  allowedDomains: [...(props.initial?.allowedDomains ?? [])],
+  modelProvider: 'openai',
+  modelName: props.initial?.modelName ?? OPENAI_MODELS[0],
+  monthlyTokenLimit: props.initial?.monthlyTokenLimit ?? 1_000_000,
+  visitorMessagesPerMinute: props.initial?.visitorMessagesPerMinute ?? 10
+})
+
+const providerItems = MODEL_PROVIDERS.map(p => ({ label: p.label, value: p.value, disabled: !p.available }))
+const modelItems = [...OPENAI_MODELS]
+
+function onSubmit(event: FormSubmitEvent<AgentData>) {
+  emit('submit', event.data)
+}
+</script>
+
+<template>
+  <UForm :schema="agentSchema" :state="state" class="flex flex-col gap-6" @submit="onSubmit">
+    <UFormField label="Name" name="name" required>
+      <UInput v-model="state.name" placeholder="Store support" class="w-full" />
+    </UFormField>
+
+    <UFormField
+      label="Instructions"
+      name="instructions"
+      description="The agent's personality and tone. E.g.: be friendly and to the point."
+    >
+      <UTextarea v-model="state.instructions" :rows="3" autoresize class="w-full" />
+    </UFormField>
+
+    <UFormField
+      label="Documentation"
+      name="documentation"
+      description="Paste everything the agent can use to answer. It won't answer anything outside of it."
+    >
+      <UTextarea v-model="state.documentation" :rows="12" class="w-full font-mono text-sm" />
+    </UFormField>
+
+    <UFormField
+      label="Allowed domains"
+      name="allowedDomains"
+      description="Sites where the chat bubble can appear, e.g. mystore.com. Separate them with Enter or a comma."
+    >
+      <!-- Turn typed text into a tag on blur, Tab, comma or paste, so a domain is never silently dropped -->
+      <UInputTags
+        v-model="state.allowedDomains"
+        placeholder="mystore.com"
+        add-on-blur
+        add-on-tab
+        add-on-paste
+        delimiter=","
+        class="w-full"
+      />
+    </UFormField>
+
+    <div class="grid gap-6 sm:grid-cols-2">
+      <UFormField label="Provider" name="modelProvider">
+        <USelect v-model="state.modelProvider" :items="providerItems" class="w-full" />
+      </UFormField>
+      <UFormField label="Model" name="modelName">
+        <USelect v-model="state.modelName" :items="modelItems" class="w-full" />
+      </UFormField>
+    </div>
+
+    <div class="grid gap-6 sm:grid-cols-2">
+      <UFormField label="Monthly token limit" name="monthlyTokenLimit">
+        <UInputNumber v-model="state.monthlyTokenLimit" :min="1000" :step="100000" class="w-full" />
+      </UFormField>
+      <UFormField label="Messages per minute per visitor" name="visitorMessagesPerMinute">
+        <UInputNumber v-model="state.visitorMessagesPerMinute" :min="1" :max="120" class="w-full" />
+      </UFormField>
+    </div>
+
+    <div class="flex justify-end gap-3">
+      <slot name="actions" />
+      <UButton type="submit" :label="submitLabel" :loading="loading" />
+    </div>
+  </UForm>
+</template>
