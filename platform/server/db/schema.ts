@@ -56,7 +56,7 @@ export const agents = pgTable(
     modelProvider: modelProvider('model_provider').notNull().default('openai'),
     modelName: text('model_name').notNull(),
     status: agentStatus('status').notNull().default('active'),
-    // The chat bubble's color, as #rrggbb, to match the owner's site. Defaults to BolhIA pink.
+    // The chat bubble's color, as #rrggbb, to match the owner's site. Defaults to Bolhia pink.
     color: text('color').notNull().default('#ec4899'),
     // Usage limits: the layer that actually caps the bill.
     monthlyTokenLimit: integer('monthly_token_limit').notNull().default(1_000_000),

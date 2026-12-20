@@ -1,6 +1,4 @@
-# BolhIA
-
-_bolha_ (Portuguese for "bubble") + _IA_ (Portuguese for "AI").
+# Bolhia
 
 A platform to create AI agents, paste their documentation, and get a script that
 shows a chat bubble on any website.
@@ -12,37 +10,6 @@ platform          Nuxt + Vue + TS: where agents are created and configured
 agent             Python (FastAPI + Pydantic AI): answers the chat bubble
 docker-compose    Postgres (with pgvector), shared by both, and Redis for the rate limit
 ```
-
-## Decisions so far
-
-- The chat bubble talks **directly to the Python service**; Nuxt is only the creation platform.
-- **One Postgres**: Nuxt owns the schema and migrations (Drizzle, in `platform/server/db`);
-  Python reads the configuration and only writes to `chunks`, `usage_events` and `leads`.
-- **Three security layers**: the agent's public ID in the script (never a secret key),
-  allowed domains (the widget's iframe sends them as CSP `frame-ancestors`, so browsers only show
-  the bubble on those sites), and usage limits:
-  - **Per visitor**: messages per minute per IP, counted in Redis. Over it, `/chat` returns 429.
-  - **Per agent**: tokens per calendar month (UTC), summed from `usage_events`. Over it, the agent
-    replies with a fixed "unavailable" message and doesn't call the LLM.
-- **Tracing with Langfuse** (optional: on when the `LANGFUSE_*` keys are in `.env`). One trace per
-  visitor message: question rewrite, RAG search (`retrieve`), model calls and tools. Emails and
-  phone numbers are masked before leaving the server. Only `agent/app/tracing.py` knows Langfuse;
-  the rest is standard OpenTelemetry emitted by Pydantic AI.
-- **Evals** (`pnpm eval`): 14 questions in `agent/evals/cases.py`, run against the real agent with a
-  fixed copy of the bakery docs. Scores: `retrieval_hit` (rule: the right section was found),
-  `answer_correct` (LLM judge with the docs) and `contact_request` (asks for a contact only when it
-  doesn't know). Each run is a Langfuse experiment, so runs can be compared side by side.
-- **Chat bubble** (served by the agent service): `widget.js` draws the bubble on the owner's site and
-  opens our chat page (`/frame/<public id>`) in an iframe. The page's CSP `frame-ancestors` lists the
-  agent's allowed domains, so browsers refuse to show it anywhere else (a domain without a port: any
-  port). The platform is always allowed, for the agent's **Playground** page (a blank page with the
-  bubble, to test the agent right away), so an agent with no domains only shows up there. The conversation stays in the visitor's browser (`localStorage`, reset
-  after a day idle) and its ID groups the messages into one Langfuse session.
-- **Public landing page** at `/` (the app itself lives under `/agents`, behind login). Rendered on the
-  server with meta tags, Open Graph, a canonical link and JSON-LD; `/robots.txt` and `/sitemap.xml`
-  are routes that use `NUXT_PUBLIC_SITE_URL`, the platform's public address.
-- **Model configurable per agent** (provider + model in the table). Only OpenAI is enabled;
-  the others show as "coming soon".
 
 ## Versions
 

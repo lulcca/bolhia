@@ -1,4 +1,4 @@
-<!-- The product name: "bolha" (bubble) + "IA" (AI), with the IA in the brand color. -->
+<!-- The product name, with its last two letters in the brand color. -->
 <template>
-  <span>Bolh<span class="text-primary">IA</span></span>
+  <span>Bolh<span class="text-primary">ia</span></span>
 </template>

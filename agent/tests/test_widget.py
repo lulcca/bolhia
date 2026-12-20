@@ -56,7 +56,7 @@ def test_chat_frame_uses_the_agent_color(client: TestClient, repository) -> None
 @pytest.mark.parametrize(
     ("background", "text"),
     [
-        ("#ec4899", "#ffffff"),  # BolhIA pink
+        ("#ec4899", "#ffffff"),  # Bolhia pink
         ("#b45309", "#ffffff"),  # dark amber
         ("#fde047", "#18181b"),  # light yellow: white would be unreadable
         ("#ffffff", "#18181b"),

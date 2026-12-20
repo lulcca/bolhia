@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     shutdown_tracing()
 
 
-app = FastAPI(title="BolhIA · agent service", lifespan=lifespan)
+app = FastAPI(title="Bolhia · agent service", lifespan=lifespan)
 
 
 @app.exception_handler(ProviderNotConfiguredError)

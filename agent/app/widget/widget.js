@@ -1,4 +1,4 @@
-// BolhIA loader: the script an agent owner pastes into their site.
+// Bolhia loader: the script an agent owner pastes into their site.
 //   <script src="https://<agent service>/widget.js" data-agent-id="agt_..." async></script>
 // It only draws the bubble. The chat itself is a page of ours inside an iframe, so the owner's CSS
 // and JavaScript can't touch it, and the browser only shows it on the agent's allowed domains.
@@ -6,7 +6,7 @@
   const script = document.currentScript
   const agentId = script?.dataset.agentId
   if (!agentId) {
-    console.warn('BolhIA: add data-agent-id to the script tag')
+    console.warn('Bolhia: add data-agent-id to the script tag')
     return
   }
   // The frame lives where this script came from: the agent service.

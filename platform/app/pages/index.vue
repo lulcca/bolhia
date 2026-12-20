@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The public landing page: what BolhIA is and how to use it. Nuxt renders it on the server (SSR),
+// The public landing page: what Bolhia is and how to use it. Nuxt renders it on the server (SSR),
 // so search engines get the full text and the meta tags, not an empty page waiting for JavaScript.
 definePageMeta({ layout: false })
 
@@ -7,7 +7,7 @@ const { loggedIn } = useUserSession()
 const { siteUrl, widgetUrl } = useRuntimeConfig().public
 const pageUrl = `${siteUrl}/` // the same address as in the sitemap
 
-const title = 'BolhIA · AI chat agents that answer from your docs'
+const title = 'Bolhia · AI chat agents that answer from your docs'
 // Under ~155 characters: longer descriptions get cut in search results.
 const description =
   'Create an AI agent from your docs and add a chat bubble to your website with one line of code. It answers visitors and saves leads when it can\'t help.'
@@ -20,7 +20,7 @@ useSeoMeta({
   ogDescription: description,
   ogType: 'website',
   ogUrl: pageUrl,
-  ogSiteName: 'BolhIA',
+  ogSiteName: 'Bolhia',
   twitterCard: 'summary'
 })
 useHead({
@@ -31,7 +31,7 @@ useHead({
     innerHTML: JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      'name': 'BolhIA',
+      'name': 'Bolhia',
       'url': pageUrl,
       'description': description,
       'applicationCategory': 'BusinessApplication',
@@ -84,7 +84,7 @@ const features = [
   <div class="min-h-screen flex flex-col">
     <header class="border-b border-default">
       <UContainer class="h-14 flex items-center justify-between">
-        <NuxtLink to="/" class="flex items-center gap-2 font-semibold" aria-label="BolhIA home">
+        <NuxtLink to="/" class="flex items-center gap-2 font-semibold" aria-label="Bolhia home">
           <UIcon name="i-bolhia-logo" class="size-5 text-primary" />
           <AppName />
         </NuxtLink>
@@ -115,6 +115,13 @@ const features = [
       </UPageHero>
 
       <UPageSection
+        headline="Why Bolhia"
+        title="A support agent that knows its limits"
+        :features="features"
+        :ui="{ container: 'py-12 sm:py-16 lg:py-20', features: 'lg:grid-cols-2 max-w-3xl mx-auto' }"
+      />
+
+      <UPageSection
         id="how-it-works"
         headline="How it works"
         title="Live on your site in three steps"
@@ -133,7 +140,7 @@ const features = [
                   <UInput model-value="Golden Crust Bakery" class="w-full" />
                 </UFormField>
                 <UFormField label="Instructions">
-                  <UTextarea :model-value="instructions" :rows="2" class="w-full" />
+                  <UTextarea :model-value="instructions" :rows="2" class="w-full" :ui="{ base: 'resize-none' }" />
                 </UFormField>
               </div>
             </UCard>
@@ -147,7 +154,7 @@ const features = [
           >
             <UCard>
               <UFormField label="Documentation">
-                <UTextarea :model-value="documentation" :rows="7" class="w-full" :ui="{ base: 'font-mono text-xs' }" />
+                <UTextarea :model-value="documentation" :rows="7" class="w-full" :ui="{ base: 'font-mono text-xs resize-none' }" />
               </UFormField>
             </UCard>
           </LandingStep>
@@ -170,13 +177,6 @@ const features = [
           </LandingStep>
         </ol>
       </UPageSection>
-
-      <UPageSection
-        headline="Why BolhIA"
-        title="A support agent that knows its limits"
-        :features="features"
-        :ui="{ container: 'py-12 sm:py-16 lg:py-20', features: 'lg:grid-cols-2 max-w-3xl mx-auto' }"
-      />
     </main>
 
   </div>
