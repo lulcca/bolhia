@@ -1,0 +1,1 @@
+ALTER TABLE "agents" ADD COLUMN "color" text DEFAULT '#ec4899' NOT NULL;

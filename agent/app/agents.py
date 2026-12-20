@@ -1,12 +1,17 @@
+import re
 from collections.abc import Sequence
 from typing import Literal
 from uuid import UUID
 
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from .chunking import Chunk
+
+
+DEFAULT_COLOR = "#ec4899"
+HEX_COLOR = re.compile(r"#[0-9a-f]{6}")
 
 
 class AgentConfig(BaseModel):
@@ -20,6 +25,14 @@ class AgentConfig(BaseModel):
     model_name: str
     monthly_token_limit: int
     visitor_messages_per_minute: int
+    color: str = DEFAULT_COLOR
+
+    @field_validator("color")
+    @classmethod
+    def only_hex_colors(cls, value: str) -> str:
+        # It goes into the chat page's CSS. The platform only saves #rrggbb, but if anything else
+        # ever reaches the table, the default is used instead of trusting it.
+        return value if HEX_COLOR.fullmatch(value) else DEFAULT_COLOR
 
 
 def to_vector(embedding: Sequence[float]) -> str:
@@ -70,7 +83,7 @@ class AgentRepository:
             await cur.execute(
                 """
                 SELECT id, name, instructions, allowed_domains, model_provider, model_name,
-                       monthly_token_limit, visitor_messages_per_minute
+                       monthly_token_limit, visitor_messages_per_minute, color
                 FROM agents
                 WHERE public_id = %s AND status = 'active'
                 """,

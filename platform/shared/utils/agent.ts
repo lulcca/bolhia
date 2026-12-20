@@ -37,7 +37,9 @@ export const agentSchema = z.object({
   monthlyTokenLimit: z.number().int().min(1_000).max(100_000_000),
   visitorMessagesPerMinute: z.number().int().min(1).max(120),
   // Paused: the agent service hides the bubble and refuses chats.
-  status: z.enum(['active', 'paused']).default('active')
+  status: z.enum(['active', 'paused']).default('active'),
+  // Only #rrggbb: it goes into the chat page's CSS, so nothing else may get through.
+  color: z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'Use a color like #ec4899').default('#ec4899')
 })
 
 export type AgentInput = z.input<typeof agentSchema>

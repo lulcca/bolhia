@@ -18,7 +18,8 @@ const state = reactive<AgentInput>({
   modelName: props.initial?.modelName ?? OPENAI_MODELS[0],
   monthlyTokenLimit: props.initial?.monthlyTokenLimit ?? 1_000_000,
   visitorMessagesPerMinute: props.initial?.visitorMessagesPerMinute ?? 10,
-  status: props.initial?.status ?? 'active'
+  status: props.initial?.status ?? 'active',
+  color: props.initial?.color ?? '#ec4899'
 })
 
 const providerItems = MODEL_PROVIDERS.map(p => ({ label: p.label, value: p.value, disabled: !p.available }))
@@ -75,6 +76,29 @@ function onSubmit(event: FormSubmitEvent<AgentData>) {
         delimiter=","
         class="w-full"
       />
+    </UFormField>
+
+    <UFormField
+      label="Chat color"
+      name="color"
+      description="The color of the bubble and the chat. Match it to your site."
+    >
+      <UInput v-model="state.color" placeholder="#ec4899" class="w-40">
+        <template #leading>
+          <!-- The swatch opens a color picker; the field also takes a pasted hex code -->
+          <UPopover>
+            <button
+              type="button"
+              aria-label="Pick a color"
+              class="size-5 rounded-full ring-1 ring-default"
+              :style="{ backgroundColor: state.color }"
+            />
+            <template #content>
+              <UColorPicker v-model="state.color" class="p-2" />
+            </template>
+          </UPopover>
+        </template>
+      </UInput>
     </UFormField>
 
     <div class="grid gap-6 sm:grid-cols-2">

@@ -40,6 +40,30 @@ describe('AgentForm', () => {
     expect(data.status).toBe('paused')
   })
 
+  it('saves the chat color as a lowercase hex code', async () => {
+    const wrapper = await mountSuspended(AgentForm, {
+      props: { submitLabel: 'Save changes', initial: { name: 'Support', color: '#B45309' } }
+    })
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const [[data]] = wrapper.emitted('submit') as [[AgentData]]
+    expect(data.color).toBe('#b45309')
+  })
+
+  it('rejects a chat color that is not a hex code', async () => {
+    const wrapper = await mountSuspended(AgentForm, {
+      props: { submitLabel: 'Save changes', initial: { name: 'Support', color: 'red' } }
+    })
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    expect(wrapper.text()).toContain('Use a color like #ec4899')
+  })
+
   it('does not submit without a name and shows the error', async () => {
     const wrapper = await mountSuspended(AgentForm, { props: { submitLabel: 'Create agent' } })
 

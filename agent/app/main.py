@@ -149,6 +149,19 @@ WIDGET_DIR = Path(__file__).parent / "widget"
 templates = Jinja2Templates(directory=WIDGET_DIR)
 
 
+def text_color_on(background: str) -> str:
+    """White on the agent's color, unless it's too light to read: then near-black.
+
+    "Too light" is a WCAG contrast under 3:1, the minimum for icons and large text.
+    """
+    channels = [int(background[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    # Relative luminance: how bright the color looks to the eye, from 0 (black) to 1 (white).
+    red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+    luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    contrast_with_white = 1.05 / (luminance + 0.05)
+    return "#ffffff" if contrast_with_white >= 3 else "#18181b"
+
+
 def frame_ancestors(allowed_domains: list[str]) -> str:
     """The sites allowed to show the chat in an iframe, as a CSP `frame-ancestors` value.
 
@@ -169,18 +182,23 @@ def widget_script() -> FileResponse:
     )
 
 
-class WidgetStatus(BaseModel):
+class WidgetConfig(BaseModel):
     active: bool
+    color: str | None = None
+    text_color: str | None = None
 
 
-@app.get("/widget/{public_id}/status")
-async def widget_status(public_id: str, repository: Repository, response: Response) -> WidgetStatus:
-    """Asked by widget.js before drawing the bubble: a paused (or unknown) agent shows nothing at all."""
+@app.get("/widget/{public_id}/config")
+async def widget_config(public_id: str, repository: Repository, response: Response) -> WidgetConfig:
+    """Asked by widget.js before drawing the bubble: whether to show it (a paused or unknown agent
+    shows nothing at all), and in which color."""
     agent = await repository.get_active_by_public_id(public_id)
     # widget.js runs on the owner's site, another origin: without this header (CORS), the browser
     # makes the request but won't let the script read the answer. Nothing here is private.
     response.headers["Access-Control-Allow-Origin"] = "*"
-    return WidgetStatus(active=agent is not None)
+    if agent is None:
+        return WidgetConfig(active=False)
+    return WidgetConfig(active=True, color=agent.color, text_color=text_color_on(agent.color))
 
 
 @app.get("/frame/{public_id}", response_class=HTMLResponse)
@@ -190,7 +208,14 @@ async def chat_frame(request: Request, public_id: str, repository: Repository) -
     if agent is None:
         raise HTTPException(status_code=404, detail="Agent not found")
     response = templates.TemplateResponse(
-        request, "frame.html", {"agent_name": agent.name, "public_id": public_id}
+        request,
+        "frame.html",
+        {
+            "agent_name": agent.name,
+            "public_id": public_id,
+            "color": agent.color,
+            "text_color": text_color_on(agent.color),
+        },
     )
     response.headers["Content-Security-Policy"] = f"frame-ancestors {frame_ancestors(agent.allowed_domains)}"
     return response
