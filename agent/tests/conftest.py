@@ -18,6 +18,8 @@ models.ALLOW_MODEL_REQUESTS = False
 # Fake secrets so the code paths that need them can run; nothing here reaches OpenAI.
 settings.openai_api_key = "sk-test-not-a-real-key"
 settings.internal_api_secret = "test-internal-secret"
+# Tracing stays off in tests, even if your .env has Langfuse keys: nothing is sent to Langfuse.
+settings.langfuse_public_key = settings.langfuse_secret_key = None
 
 BAKERY = AgentConfig(
     id=uuid4(),

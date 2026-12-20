@@ -20,7 +20,13 @@ class Settings(BaseSettings):
     # prefixed with NUXT_, so both services use that name for the same value.
     internal_api_secret: str | None = Field(default=None, validation_alias="NUXT_INTERNAL_API_SECRET")
 
-    @field_validator("openai_api_key", "internal_api_secret")
+    # Langfuse (tracing). Without the two keys, tracing is simply off. The URL depends on the region
+    # picked when creating the Langfuse account (EU: cloud.langfuse.com, US: us.cloud.langfuse.com).
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+
+    @field_validator("openai_api_key", "internal_api_secret", "langfuse_public_key", "langfuse_secret_key")
     @classmethod
     def empty_is_missing(cls, value: str | None) -> str | None:
         # `OPENAI_API_KEY=` with nothing after it means "not set".

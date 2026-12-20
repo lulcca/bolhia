@@ -12,6 +12,7 @@ from pydantic_ai.usage import RunUsage
 from .agents import AgentConfig, AgentRepository
 from .chunking import Chunk
 from .llm import build_chat_model
+from .tracing import trace_retrieval
 
 
 class HistoryMessage(BaseModel):
@@ -127,8 +128,10 @@ async def answer(
     model = build_chat_model(agent)  # first, so a missing key fails before we pay for anything
     # Retrieval: make the question standalone, turn it into numbers and fetch the 5 closest chunks.
     search_query = await build_search_query(message, history, model, usage)
-    embedding = await embedder.embed_query(search_query)
-    chunks = await repository.search_chunks(agent.id, search_query, embedding.embeddings[0])
+    with trace_retrieval(search_query) as record_chunks:
+        embedding = await embedder.embed_query(search_query)
+        chunks = await repository.search_chunks(agent.id, search_query, embedding.embeddings[0])
+        record_chunks(chunks)
     result = await chat_agent.run(
         message,
         message_history=to_model_messages(history),

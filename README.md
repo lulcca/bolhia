@@ -22,6 +22,10 @@ docker-compose    Postgres (with pgvector), shared by both, and Redis for the ra
   - **Per visitor**: messages per minute per IP, counted in Redis. Over it, `/chat` returns 429.
   - **Per agent**: tokens per calendar month (UTC), summed from `usage_events`. Over it, the agent
     replies with a fixed "unavailable" message and doesn't call the LLM.
+- **Tracing with Langfuse** (optional: on when the `LANGFUSE_*` keys are in `.env`). One trace per
+  visitor message: question rewrite, RAG search (`retrieve`), model calls and tools. Emails and
+  phone numbers are masked before leaving the server. Only `agent/app/tracing.py` knows Langfuse;
+  the rest is standard OpenTelemetry emitted by Pydantic AI.
 - **Model configurable per agent** (provider + model in the table). Only OpenAI is enabled;
   the others show as "coming soon".
 

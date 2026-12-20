@@ -18,10 +18,12 @@ from .chunking import chunk_document
 from .config import settings
 from .llm import ProviderNotConfiguredError, build_embedder
 from .rate_limit import RateLimiter
+from .tracing import setup_tracing, shutdown_tracing, trace_chat
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    setup_tracing()
     # A pool keeps a few connections open and reuses them, instead of connecting on every message.
     async with (
         AsyncConnectionPool(settings.database_url, min_size=1, max_size=10) as pool,
@@ -30,6 +32,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.pool = pool
         app.state.redis = redis
         yield
+    shutdown_tracing()
 
 
 app = FastAPI(title="agent-bubble · agent service", lifespan=lifespan)
@@ -108,12 +111,15 @@ async def chat(
         return ChatResponse(reply=LIMIT_REACHED_REPLY)
 
     usage = RunUsage()
-    try:
-        reply = await answer(agent, body.message, body.history, repository, embedder, usage)
-    finally:
-        # `finally` runs even if answering failed: tokens spent before the error are still counted.
-        if usage.requests:
-            await repository.record_usage(agent.id, agent.model_name, usage.input_tokens, usage.output_tokens)
+    with trace_chat(agent, body.message) as trace:
+        try:
+            reply = await answer(agent, body.message, body.history, repository, embedder, usage)
+        finally:
+            # `finally` runs even if answering failed: tokens spent before the error are still counted.
+            if usage.requests:
+                await repository.record_usage(agent.id, agent.model_name, usage.input_tokens, usage.output_tokens)
+        if trace is not None:
+            trace.update(output=reply)
     return ChatResponse(reply=reply)
 
 
