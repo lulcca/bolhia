@@ -13,8 +13,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore")
 
     database_url: str
-    # Keeps the visitors' message counters (rate limit). Docker sets it to the `redis` service.
-    redis_url: str = "redis://localhost:6379"
     # The Nuxt platform's address: its Playground can always show the chat, whatever the agent's domains.
     platform_url: str = "http://localhost:3000"
     # Behind a proxy (Railway), every request comes from the proxy's address: the visitor's real IP is

@@ -1,23 +1,29 @@
 import time
-
-from redis.asyncio import Redis
+from collections.abc import Callable
 
 
 class RateLimiter:
-    """Counts each visitor's messages per minute in Redis ("fixed window").
+    """Counts each visitor's messages per minute, in this process's memory ("fixed window").
 
-    Every minute gets its own counter, e.g. `rate:<agent>:<ip>:29475123`. Redis deletes it after
-    60 seconds, so nothing needs cleaning up. Trade-off: the counter resets on the minute, so a
-    visitor could send `limit` messages at 12:00:59 and `limit` more at 12:01:00. Fine for a chat.
+    One dict holds the current minute's counters; when the minute changes, it starts empty, so it
+    never grows past one minute of visitors. Trade-offs, accepted to run without Redis:
+    - the counters reset on the minute, so a visitor could send `limit` messages at 12:00:59 and
+      `limit` more at 12:01:00;
+    - they also reset when the service restarts or sleeps;
+    - with several copies of the service, each one counts on its own (we run one).
+
+    There's no lock: allow() is plain synchronous code, and asyncio only switches between requests
+    at an await, so two messages can't read the same count.
     """
 
-    def __init__(self, redis: Redis) -> None:
-        self.redis = redis
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        self.clock = clock  # tests pass a fake clock to move between minutes
+        self.minute = -1
+        self.counts: dict[str, int] = {}
 
-    async def allow(self, key: str, limit: int) -> bool:
-        minute = int(time.time() // 60)
-        counter = f"rate:{key}:{minute}"
-        # A pipeline sends both commands in one round trip, and they run together (no other command in between).
-        async with self.redis.pipeline(transaction=True) as pipe:
-            count, _ = await pipe.incr(counter).expire(counter, 60).execute()
-        return count <= limit
+    def allow(self, key: str, limit: int) -> bool:
+        minute = int(self.clock() // 60)
+        if minute != self.minute:
+            self.minute, self.counts = minute, {}
+        self.counts[key] = self.counts.get(key, 0) + 1
+        return self.counts[key] <= limit

@@ -27,16 +27,6 @@ services:
       timeout: 3s
       retries: 10
 
-  # Counts each visitor's messages per minute (rate limit). The counters expire on their own,
-  # so nothing needs saving to disk. Not published to the Mac: `docker compose exec redis redis-cli`.
-  redis:
-    image: redis:8-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   # Python agent service (FastAPI + Pydantic AI)
   agent:
     build:
@@ -45,7 +35,6 @@ services:
     env_file: .env
     environment:
       <<: *database-url
-      REDIS_URL: redis://redis:6379
       # Where the browser opens the platform: its Playground may always show the chat.
       PLATFORM_URL: http://localhost:3000
     ports:
@@ -55,8 +44,6 @@ services:
       - agent-venv:/opt/venv
     depends_on:
       db:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
   # Nuxt platform (dashboard + API)

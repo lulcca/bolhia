@@ -9,7 +9,6 @@ dependencies = [
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-ai-slim[openai]>=2.83",
     "pydantic-settings>=2.16",
-    "redis>=8.2.1",
 ]
 
 [dependency-groups]

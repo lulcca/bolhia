@@ -5,15 +5,13 @@
 // Values like '${{agent.RAILWAY_PUBLIC_DOMAIN}}' are Railway references: Railway fills them in when
 // the service starts. preserve() marks a secret: the file says it exists, and its value is set in
 // Railway's dashboard, so no key is ever written here.
-import { defineRailway, github, postgres, preserve, redis, service } from 'railway/iac'
+import { defineRailway, github, postgres, preserve, service } from 'railway/iac'
 
 const REPO = 'lulcca/bolhia'
 
 export default defineRailway((_context, project) => {
   // Railway's Postgres image comes with pgvector, which migration 0001 turns on.
   const db = postgres('postgres')
-  // The per-visitor message counters (rate limit).
-  const cache = redis('redis')
 
   // Python service: the chat, the widget files and indexing.
   const agent = service('agent', {
@@ -24,7 +22,6 @@ export default defineRailway((_context, project) => {
     env: {
       PORT: '8000',
       DATABASE_URL: db.env.DATABASE_URL,
-      REDIS_URL: cache.env.REDIS_URL,
       // The Playground may always show the chat.
       PLATFORM_URL: 'https://${{platform.RAILWAY_PUBLIC_DOMAIN}}',
       // Railway's proxy puts the visitor's IP here (see client_ip_header in app/config.py).
@@ -63,5 +60,5 @@ export default defineRailway((_context, project) => {
     }
   })
 
-  return project('bolhia', { resources: [db, cache, agent, platform] })
+  return project('bolhia', { resources: [db, agent, platform] })
 })

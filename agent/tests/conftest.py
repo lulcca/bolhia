@@ -71,12 +71,13 @@ class FakeAgentRepository:
 
 
 class FakeRateLimiter:
-    """Stands in for Redis: counts messages per key, with no minutes (tests run within one)."""
+    """Stands in for RateLimiter: counts messages per key, with no minutes, so a test never
+    crosses into the next minute and sees its counts reset."""
 
     def __init__(self) -> None:
         self.counts: dict[str, int] = {}
 
-    async def allow(self, key: str, limit: int) -> bool:
+    def allow(self, key: str, limit: int) -> bool:
         self.counts[key] = self.counts.get(key, 0) + 1
         return self.counts[key] <= limit
 

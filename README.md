@@ -8,7 +8,7 @@ shows a chat bubble on any website.
 ```
 platform          Nuxt + Vue + TS: where agents are created and configured
 agent             Python (FastAPI + Pydantic AI): answers the chat bubble
-docker-compose    Postgres (with pgvector), shared by both, and Redis for the rate limit
+docker-compose    Postgres (with pgvector), shared by both
 ```
 
 ## Versions
@@ -17,7 +17,7 @@ Node 26 (`.nvmrc`), pnpm 12, Python 3.15 (managed by uv), Postgres 19 + pgvector
 
 ## Running
 
-Everything (Postgres, Redis, the Nuxt platform and the Python agent service) runs in Docker:
+Everything (Postgres, the Nuxt platform and the Python agent service) runs in Docker:
 
 ```bash
 cp .env.example .env     # then fill in the keys (see below)
@@ -62,7 +62,7 @@ pnpm test:agent          # pytest
 
 ## Deploy (Railway)
 
-Production runs on [Railway](https://railway.com): Postgres, Redis, the agent service and the
+Production runs on [Railway](https://railway.com): Postgres, the agent service and the
 platform, described in [`.railway/railway.ts`](.railway/railway.ts) (Infrastructure as Code).
 
 - **Images:** `agent/Dockerfile` and `platform/Dockerfile` (the `Dockerfile.dev` files are for

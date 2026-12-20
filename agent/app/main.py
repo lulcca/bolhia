@@ -13,7 +13,6 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 from pydantic_ai.embeddings import Embedder
 from pydantic_ai.usage import RunUsage
-from redis.asyncio import Redis
 
 from .agents import AgentRepository
 from .chat import HistoryMessage, answer
@@ -28,12 +27,10 @@ from .tracing import setup_tracing, shutdown_tracing, trace_chat
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_tracing()
     # A pool keeps a few connections open and reuses them, instead of connecting on every message.
-    async with (
-        AsyncConnectionPool(settings.database_url, min_size=1, max_size=10) as pool,
-        Redis.from_url(settings.redis_url) as redis,
-    ):
+    async with AsyncConnectionPool(settings.database_url, min_size=1, max_size=10) as pool:
         app.state.pool = pool
-        app.state.redis = redis
+        # One for the whole service: its counters must outlive each request.
+        app.state.rate_limiter = RateLimiter()
         yield
     shutdown_tracing()
 
@@ -56,7 +53,7 @@ def get_embedder() -> Embedder:
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
-    return RateLimiter(request.app.state.redis)
+    return request.app.state.rate_limiter
 
 
 def require_internal_secret(x_internal_secret: Annotated[str, Header()] = "") -> None:
@@ -113,7 +110,7 @@ async def chat(
         raise HTTPException(status_code=404, detail="Agent not found")
 
     # 1. Per visitor: one person (an IP address) can't flood the agent. The limit is per agent.
-    if not await rate_limiter.allow(f"{agent.id}:{visitor_ip(request)}", agent.visitor_messages_per_minute):
+    if not rate_limiter.allow(f"{agent.id}:{visitor_ip(request)}", agent.visitor_messages_per_minute):
         raise HTTPException(status_code=429, detail="Too many messages. Please wait a minute and try again.")
 
     # 2. Per agent: the hard cap on the bill. Checked before answering, so the last answer of the
