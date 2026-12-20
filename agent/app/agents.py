@@ -1,9 +1,12 @@
+from collections.abc import Sequence
 from typing import Literal
 from uuid import UUID
 
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
+
+from .chunking import Chunk
 
 
 class AgentConfig(BaseModel):
@@ -12,10 +15,45 @@ class AgentConfig(BaseModel):
     id: UUID
     name: str
     instructions: str
-    documentation: str
     allowed_domains: list[str]
     model_provider: Literal["openai", "anthropic", "google"]
     model_name: str
+
+
+def to_vector(embedding: Sequence[float]) -> str:
+    """pgvector reads vectors as text like '[0.1,0.2,...]'."""
+    return "[" + ",".join(map(str, embedding)) + "]"
+
+
+# Hybrid search: the best 20 by meaning and the best 20 by words, merged with
+# Reciprocal Rank Fusion (each list adds 1 / (60 + rank); a chunk in both lists rises to the top).
+HYBRID_SEARCH = """
+WITH semantic AS (
+    SELECT id, row_number() OVER (ORDER BY embedding <=> %(embedding)s::vector) AS rank
+    FROM chunks
+    WHERE agent_id = %(agent_id)s
+    ORDER BY embedding <=> %(embedding)s::vector
+    LIMIT 20
+),
+keyword AS (
+    SELECT id, row_number() OVER (ORDER BY ts_rank_cd(search, q.query) DESC) AS rank
+    FROM chunks,
+         -- Any word may match (OR), not all of them: a question rarely repeats the docs word for word.
+         (SELECT replace(plainto_tsquery('english', %(question)s)::text, '&', '|')::tsquery AS query) AS q
+    WHERE agent_id = %(agent_id)s AND search @@ q.query
+    ORDER BY ts_rank_cd(search, q.query) DESC
+    LIMIT 20
+),
+fused AS (
+    SELECT id, sum(1.0 / (60 + rank)) AS score
+    FROM (SELECT * FROM semantic UNION ALL SELECT * FROM keyword) AS ranked
+    GROUP BY id
+)
+SELECT chunks.heading, chunks.content
+FROM fused JOIN chunks USING (id)
+ORDER BY fused.score DESC
+LIMIT %(limit)s
+"""
 
 
 class AgentRepository:
@@ -29,7 +67,7 @@ class AgentRepository:
             # %s is a query parameter: psycopg escapes it, so this is safe from SQL injection.
             await cur.execute(
                 """
-                SELECT id, name, instructions, documentation, allowed_domains, model_provider, model_name
+                SELECT id, name, instructions, allowed_domains, model_provider, model_name
                 FROM agents
                 WHERE public_id = %s AND status = 'active'
                 """,
@@ -37,3 +75,38 @@ class AgentRepository:
             )
             row = await cur.fetchone()
         return AgentConfig.model_validate(row) if row else None
+
+    async def get_documentation(self, agent_id: UUID) -> str | None:
+        async with self.pool.connection() as conn:
+            cur = await conn.execute("SELECT documentation FROM agents WHERE id = %s", (agent_id,))
+            row = await cur.fetchone()
+        return row[0] if row else None
+
+    async def replace_chunks(
+        self, agent_id: UUID, chunks: Sequence[Chunk], embeddings: Sequence[Sequence[float]]
+    ) -> None:
+        # One transaction: a visitor never sees the old chunks half-deleted or the new ones half-written.
+        async with self.pool.connection() as conn, conn.transaction(), conn.cursor() as cur:
+            await cur.execute("DELETE FROM chunks WHERE agent_id = %s", (agent_id,))
+            if chunks:
+                await cur.executemany(
+                    """
+                    INSERT INTO chunks (agent_id, position, heading, content, embedding)
+                    VALUES (%s, %s, %s, %s, %s::vector)
+                    """,
+                    [
+                        (agent_id, position, chunk.heading, chunk.content, to_vector(embedding))
+                        for position, (chunk, embedding) in enumerate(zip(chunks, embeddings, strict=True))
+                    ],
+                )
+
+    async def search_chunks(
+        self, agent_id: UUID, question: str, embedding: Sequence[float], limit: int = 5
+    ) -> list[Chunk]:
+        async with self.pool.connection() as conn, conn.cursor() as cur:
+            await cur.execute(
+                HYBRID_SEARCH,
+                {"agent_id": agent_id, "question": question, "embedding": to_vector(embedding), "limit": limit},
+            )
+            rows = await cur.fetchall()
+        return [Chunk(heading, content) for heading, content in rows]

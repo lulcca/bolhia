@@ -1,44 +1,41 @@
+from dataclasses import dataclass
+
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.models import Model
-from pydantic_ai.models.openai import OpenAIResponsesModel
-from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.embeddings import Embedder
 
-from .agents import AgentConfig
-from .config import settings
+from .agents import AgentConfig, AgentRepository
+from .chunking import Chunk
+from .llm import build_chat_model
 
-# One agent for every customer: what changes per request (instructions, docs, model)
+
+@dataclass
+class ChatContext:
+    agent: AgentConfig
+    chunks: list[Chunk]  # the documentation excerpts found for this question
+
+
+# One agent for every customer: what changes per request (instructions, excerpts, model)
 # arrives as `deps`, the run's dependencies.
-chat_agent = Agent(deps_type=AgentConfig)
+chat_agent = Agent(deps_type=ChatContext)
 
 
 @chat_agent.instructions
-def build_instructions(ctx: RunContext[AgentConfig]) -> str:
-    agent = ctx.deps
-    # Step 1: the whole documentation goes in the prompt. Step 2 (RAG) sends only the relevant sections.
-    return f"""{agent.instructions}
+def build_instructions(ctx: RunContext[ChatContext]) -> str:
+    excerpts = "\n".join(f"<excerpt>\n{chunk.text}\n</excerpt>" for chunk in ctx.deps.chunks)
+    return f"""{ctx.deps.agent.instructions}
 
-Answer using only the documentation below. If the answer is not there, say you don't know.
+Answer using only the documentation excerpts below. If the answer is not in them, say you don't know.
 Never make up information.
 
 <documentation>
-{agent.documentation}
+{excerpts or "No relevant documentation was found for this question."}
 </documentation>"""
 
 
-class ProviderNotConfiguredError(Exception):
-    """The agent's AI provider has no API key (or isn't supported yet)."""
-
-
-def build_model(agent: AgentConfig) -> Model:
-    """Turns the provider + model saved on the platform into a Pydantic AI model."""
-    if agent.model_provider != "openai":
-        raise ProviderNotConfiguredError(f"Provider not supported yet: {agent.model_provider}")
-    if settings.openai_api_key is None:
-        raise ProviderNotConfiguredError("OPENAI_API_KEY is not set")
-    provider = OpenAIProvider(api_key=settings.openai_api_key)
-    return OpenAIResponsesModel(agent.model_name, provider=provider)
-
-
-async def answer(agent: AgentConfig, message: str) -> str:
-    result = await chat_agent.run(message, deps=agent, model=build_model(agent))
+async def answer(agent: AgentConfig, message: str, repository: AgentRepository, embedder: Embedder) -> str:
+    model = build_chat_model(agent)  # first, so a missing key fails before we pay for an embedding
+    # Retrieval: turn the question into numbers and fetch the 5 closest chunks.
+    query = await embedder.embed_query(message)
+    chunks = await repository.search_chunks(agent.id, message, query.embeddings[0])
+    result = await chat_agent.run(message, deps=ChatContext(agent, chunks), model=model)
     return result.output

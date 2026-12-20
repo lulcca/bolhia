@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The .env lives at the monorepo root, shared with the Nuxt platform.
@@ -14,10 +14,13 @@ class Settings(BaseSettings):
 
     database_url: str
     openai_api_key: str | None = None
+    # Shared secret for platform -> agent service calls. Nuxt only reads variables
+    # prefixed with NUXT_, so both services use that name for the same value.
+    internal_api_secret: str | None = Field(default=None, validation_alias="NUXT_INTERNAL_API_SECRET")
 
-    @field_validator("openai_api_key")
+    @field_validator("openai_api_key", "internal_api_secret")
     @classmethod
-    def empty_key_is_missing(cls, value: str | None) -> str | None:
+    def empty_is_missing(cls, value: str | None) -> str | None:
         # `OPENAI_API_KEY=` with nothing after it means "not set".
         return value or None
 
