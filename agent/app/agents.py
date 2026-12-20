@@ -110,3 +110,10 @@ class AgentRepository:
             )
             rows = await cur.fetchall()
         return [Chunk(heading, content) for heading, content in rows]
+
+    async def save_lead(self, agent_id: UUID, contact: str, question: str, name: str | None) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "INSERT INTO leads (agent_id, contact, question, name) VALUES (%s, %s, %s, %s)",
+                (agent_id, contact, question, name),
+            )

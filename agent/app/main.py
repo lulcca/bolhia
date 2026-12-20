@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai.embeddings import Embedder
 
 from .agents import AgentRepository
-from .chat import answer
+from .chat import HistoryMessage, answer
 from .chunking import chunk_document
 from .config import settings
 from .llm import ProviderNotConfiguredError, build_embedder
@@ -57,6 +57,8 @@ EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 class ChatRequest(BaseModel):
     agent_id: str = Field(min_length=1, max_length=64)
     message: str = Field(min_length=1, max_length=2_000)
+    # The conversation so far, oldest first. Capped so a visitor can't make each request huge (and costly).
+    history: list[HistoryMessage] = Field(default=[], max_length=20)
 
 
 class ChatResponse(BaseModel):
@@ -77,7 +79,7 @@ async def chat(body: ChatRequest, repository: Repository, embedder: EmbedderDep)
     agent = await repository.get_active_by_public_id(body.agent_id)
     if agent is None:
         raise HTTPException(status_code=404, detail="Agent not found")
-    return ChatResponse(reply=await answer(agent, body.message, repository, embedder))
+    return ChatResponse(reply=await answer(agent, body.message, body.history, repository, embedder))
 
 
 @app.put("/agents/{agent_id}/chunks", dependencies=[Depends(require_internal_secret)])

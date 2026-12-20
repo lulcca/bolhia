@@ -13,7 +13,7 @@ def ask(client: TestClient, message: str = "When do you open?", agent_id: str = 
 
 
 def test_chat_returns_the_agent_reply(client: TestClient) -> None:
-    with chat_agent.override(model=TestModel(custom_output_text="We open at 7 am.")):
+    with chat_agent.override(model=TestModel(custom_output_text="We open at 7 am.", call_tools=[])):
         response = ask(client)
 
     assert response.status_code == 200

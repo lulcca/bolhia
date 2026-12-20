@@ -5,8 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai import models
 from pydantic_ai.embeddings import Embedder, TestEmbeddingModel
+from pydantic_ai.models.test import TestModel
 
 from app.agents import AgentConfig
+from app.chat import rewrite_agent
 from app.chunking import Chunk
 from app.config import settings
 from app.main import app, get_embedder, get_repository
@@ -34,6 +36,8 @@ class FakeAgentRepository:
     def __init__(self) -> None:
         self.saved_chunks: list[Chunk] = []
         self.saved_embeddings: list[Sequence[float]] = []
+        self.saved_leads: list[dict] = []
+        self.searched_queries: list[str] = []
 
     async def get_active_by_public_id(self, public_id: str) -> AgentConfig | None:
         return BAKERY if public_id == "agt_bakery" else None
@@ -44,7 +48,11 @@ class FakeAgentRepository:
     async def replace_chunks(self, agent_id: UUID, chunks, embeddings) -> None:
         self.saved_chunks, self.saved_embeddings = list(chunks), list(embeddings)
 
+    async def save_lead(self, agent_id: UUID, contact: str, question: str, name: str | None) -> None:
+        self.saved_leads.append({"contact": contact, "question": question, "name": name})
+
     async def search_chunks(self, agent_id: UUID, question: str, embedding, limit: int = 5) -> list[Chunk]:
+        self.searched_queries.append(question)
         return [Chunk("Location and hours", "Monday to Saturday: 7 am to 7 pm.")]
 
 
@@ -60,3 +68,10 @@ def client(repository: FakeAgentRepository) -> Iterator[TestClient]:
     app.dependency_overrides[get_embedder] = lambda: Embedder(TestEmbeddingModel(dimensions=1536))
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def fake_rewrite():
+    """Every test gets a fake question rewriter; tests about rewriting override it again."""
+    with rewrite_agent.override(model=TestModel(custom_output_text="Standalone question?")):
+        yield
