@@ -59,3 +59,25 @@ The platform only opens after login. To run it locally:
 pnpm test:platform       # Vitest (unit + Nuxt components)
 pnpm test:agent          # pytest
 ```
+
+## Deploy (Railway)
+
+Production runs on [Railway](https://railway.com): Postgres, Redis, the agent service and the
+platform, described in [`.railway/railway.ts`](.railway/railway.ts) (Infrastructure as Code).
+
+- **Images:** `agent/Dockerfile` and `platform/Dockerfile` (the `Dockerfile.dev` files are for
+  Docker Compose). The platform image is built from the repo root, so the root `.dockerignore`
+  keeps `.env` out of it.
+- **Migrations:** before each platform deploy, Railway runs `node .output/migrate.mjs`
+  (`platform/server/db/migrate.ts`, bundled at build time).
+- **Secrets** are marked `preserve()` in `railway.ts` and set in Railway's dashboard, never in Git.
+
+```bash
+npm install --global @railway/cli   # once
+railway login && railway link       # once, picks the project
+railway config plan                 # preview what would change
+railway config apply                # apply it
+```
+
+Pushing to `main` redeploys the services whose folders changed. Changes to `railway.ts` need
+`railway config apply`.

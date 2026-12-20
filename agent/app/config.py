@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379"
     # The Nuxt platform's address: its Playground can always show the chat, whatever the agent's domains.
     platform_url: str = "http://localhost:3000"
+    # Behind a proxy (Railway), every request comes from the proxy's address: the visitor's real IP is
+    # in a header the proxy sets. Only name a header the proxy overwrites, or visitors could fake
+    # their IP and skip the rate limit. Unset (local dev): the connection's own address.
+    client_ip_header: str | None = None
     openai_api_key: str | None = None
     # Shared secret for platform -> agent service calls. Nuxt only reads variables
     # prefixed with NUXT_, so both services use that name for the same value.
@@ -27,8 +31,12 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
+    # Tags every trace, so development and production share a Langfuse project but stay apart.
+    langfuse_environment: str = "development"
 
-    @field_validator("openai_api_key", "internal_api_secret", "langfuse_public_key", "langfuse_secret_key")
+    @field_validator(
+        "openai_api_key", "internal_api_secret", "langfuse_public_key", "langfuse_secret_key", "client_ip_header"
+    )
     @classmethod
     def empty_is_missing(cls, value: str | None) -> str | None:
         # `OPENAI_API_KEY=` with nothing after it means "not set".

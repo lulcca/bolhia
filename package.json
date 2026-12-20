@@ -11,5 +11,8 @@
     "eval": "cd agent && uv run python -m evals.run",
     "db:generate": "pnpm --filter platform db:generate",
     "db:migrate": "pnpm --filter platform db:migrate"
+  },
+  "devDependencies": {
+    "railway": "^3.26.0"
   }
 }

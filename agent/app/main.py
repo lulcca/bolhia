@@ -97,6 +97,13 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def visitor_ip(request: Request) -> str:
+    """The visitor's IP address, for the per-visitor rate limit (see settings.client_ip_header)."""
+    if settings.client_ip_header and (forwarded := request.headers.get(settings.client_ip_header)):
+        return forwarded.strip()
+    return request.client.host if request.client else "unknown"
+
+
 @app.post("/chat")
 async def chat(
     body: ChatRequest, request: Request, repository: Repository, embedder: EmbedderDep, rate_limiter: RateLimiterDep
@@ -106,8 +113,7 @@ async def chat(
         raise HTTPException(status_code=404, detail="Agent not found")
 
     # 1. Per visitor: one person (an IP address) can't flood the agent. The limit is per agent.
-    visitor_ip = request.client.host if request.client else "unknown"
-    if not await rate_limiter.allow(f"{agent.id}:{visitor_ip}", agent.visitor_messages_per_minute):
+    if not await rate_limiter.allow(f"{agent.id}:{visitor_ip(request)}", agent.visitor_messages_per_minute):
         raise HTTPException(status_code=429, detail="Too many messages. Please wait a minute and try again.")
 
     # 2. Per agent: the hard cap on the bill. Checked before answering, so the last answer of the

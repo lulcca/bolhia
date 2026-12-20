@@ -65,6 +65,7 @@ def setup_tracing() -> None:
         public_key=settings.langfuse_public_key,
         secret_key=settings.langfuse_secret_key,
         base_url=settings.langfuse_base_url,
+        environment=settings.langfuse_environment,
         mask_otel_spans=mask_contacts_in_spans,
     )
     # Every Pydantic AI agent (chat and question rewrite) now emits spans, which Langfuse picks up.

@@ -1,0 +1,12 @@
+# The platform image is built from the repo root (it needs the pnpm workspace and lockfile).
+# Secrets never go into an image: in production, Railway passes them as environment variables.
+.env
+.env.*
+!.env.example
+.git
+**/node_modules
+**/.nuxt
+**/.output
+**/.DS_Store
+# The Python service has its own image, built from agent/
+agent
