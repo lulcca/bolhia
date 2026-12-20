@@ -1,4 +1,16 @@
-import { bigint, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  bigint,
+  customType,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  vector
+} from 'drizzle-orm/pg-core'
 import { generatePublicId } from '../../shared/utils/public-id'
 
 // Only 'openai' is enabled on the platform; the others show as "coming soon".
@@ -37,7 +49,7 @@ export const agents = pgTable(
     name: text('name').notNull(),
     // The bot's personality and tone.
     instructions: text('instructions').notNull().default(''),
-    // Documentation pasted by the owner. RAG chunks will live in their own table.
+    // Documentation pasted by the owner. The agent service splits it into `chunks` for RAG.
     documentation: text('documentation').notNull().default(''),
     // Sites where the chat bubble may appear (becomes the iframe's frame-ancestors).
     allowedDomains: text('allowed_domains').array().notNull().default([]),
@@ -86,4 +98,37 @@ export const leads = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   table => [index('leads_agent_id_created_at_idx').on(table.agentId, table.createdAt)]
+)
+
+// Postgres full-text search type (Drizzle has no built-in for it).
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
+
+// The documentation split into sections for RAG (rewritten by the Python service on every save).
+export const chunks = pgTable(
+  'chunks',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id, { onDelete: 'cascade' }),
+    // Order in the original document.
+    position: integer('position').notNull(),
+    // Heading path, e.g. "Menu > Breads": gives the chunk context on its own.
+    heading: text('heading').notNull(),
+    content: text('content').notNull(),
+    // Meaning search: text-embedding-3-small returns 1536 numbers.
+    embedding: vector('embedding', { dimensions: 1536 }).notNull(),
+    // Word search: kept up to date by Postgres itself.
+    search: tsvector('search')
+      .notNull()
+      .generatedAlwaysAs(sql`to_tsvector('english', heading || ' ' || content)`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  table => [
+    index('chunks_agent_id_idx').on(table.agentId),
+    // HNSW: approximate nearest-neighbour index, fast even with many chunks.
+    index('chunks_embedding_idx').using('hnsw', table.embedding.op('vector_cosine_ops')),
+    // GIN: the standard index for full-text search.
+    index('chunks_search_idx').using('gin', table.search)
+  ]
 )
