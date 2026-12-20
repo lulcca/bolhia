@@ -27,15 +27,23 @@ Node 26 (`.nvmrc`), pnpm 12, Python 3.15 (managed by uv), Postgres 19 + pgvector
 
 ## Running
 
+Everything (Postgres, the Nuxt platform and the Python agent service) runs in Docker:
+
 ```bash
-nvm use
-cp .env.example .env
-pnpm install
-pnpm db:up
-pnpm db:migrate          # creates/updates the tables
-pnpm dev:platform        # http://localhost:3000
-pnpm dev:agent           # http://localhost:8000/health
+cp .env.example .env     # then fill in the keys (see below)
+pnpm dev                 # builds and starts everything; Ctrl+C stops it
 ```
+
+- Platform: http://localhost:3000
+- Agent service: http://localhost:8000/health
+- Database (Drizzle Studio): https://local.drizzle.studio
+- Your code is mounted into the containers: saving a file reloads the service.
+- On every start, new dependencies are installed and pending migrations are applied.
+- After changing `.env` or adding a dependency, stop and run `pnpm dev` again.
+- `pnpm dev:down` removes the containers (the database data stays in a Docker volume).
+
+For tests, migrations and the editor's TypeScript, install the dependencies on your Mac too:
+`nvm use && pnpm install` and `cd agent && uv sync`.
 
 ## Login (GitHub)
 
@@ -46,14 +54,14 @@ The platform only opens after login. To run it locally:
    - Authorization callback URL: `http://localhost:3000/auth/github`
 2. Copy the Client ID and generate a Client Secret
 3. Fill in `NUXT_OAUTH_GITHUB_CLIENT_ID` and `NUXT_OAUTH_GITHUB_CLIENT_SECRET` in `.env`
-4. Restart `pnpm dev:platform`
+4. Restart `pnpm dev`
 
 ## Database
 
 1. Edit `platform/server/db/schema.ts`
 2. `pnpm db:generate --name what-changed` generates the SQL in `platform/server/db/migrations`
 3. `pnpm db:migrate` applies it to the database
-4. `pnpm db:studio` opens a UI to browse the data
+4. Drizzle Studio starts with `pnpm dev`: https://local.drizzle.studio
 
 ## Tests
 
