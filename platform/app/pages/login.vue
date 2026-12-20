@@ -9,9 +9,9 @@ const hasError = computed(() => route.query.error === 'github')
   <UContainer class="min-h-screen flex items-center justify-center">
     <UCard class="w-full max-w-sm">
       <div class="flex flex-col items-center gap-6 py-4 text-center">
-        <UIcon name="i-lucide-bot" class="size-10 text-primary" />
+        <UIcon name="i-bolhia-logo" class="size-10 text-primary" />
         <div>
-          <h1 class="text-xl font-semibold">agent-bubble</h1>
+          <h1 class="text-xl font-semibold"><AppName /></h1>
           <p class="text-muted text-sm">Sign in to create and manage your agents.</p>
         </div>
 

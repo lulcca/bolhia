@@ -13,7 +13,7 @@ const formatDate = (value: string) => new Date(value).toLocaleDateString('en-US'
 
     <UEmpty
       v-if="!agents?.length"
-      icon="i-lucide-bot"
+      icon="i-bolhia-logo"
       title="No agents yet"
       description="Create your first agent and paste the documentation it will use to answer."
     />

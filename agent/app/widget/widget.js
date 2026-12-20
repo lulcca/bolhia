@@ -1,4 +1,4 @@
-// agent-bubble loader: the script an agent owner pastes into their site.
+// BolhIA loader: the script an agent owner pastes into their site.
 //   <script src="https://<agent service>/widget.js" data-agent-id="agt_..." async></script>
 // It only draws the bubble. The chat itself is a page of ours inside an iframe, so the owner's CSS
 // and JavaScript can't touch it, and the browser only shows it on the agent's allowed domains.
@@ -6,22 +6,23 @@
   const script = document.currentScript
   const agentId = script?.dataset.agentId
   if (!agentId) {
-    console.warn('agent-bubble: add data-agent-id to the script tag')
+    console.warn('BolhIA: add data-agent-id to the script tag')
     return
   }
   // The frame lives where this script came from: the agent service.
   const serviceOrigin = new URL(script.src).origin
 
   const pink = '#ec4899'
+  // Our logo (a robot in a bubble), the same as platform/app/assets/icons/logo.svg but white.
   const chatIcon =
-    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>'
+    '<svg width="30" height="30" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6V2H8"/><circle cx="12" cy="14" r="8"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M9 15v2"/><path d="M15 15v2"/><path d="M14.75 9.24A5.5 5.5 0 0 1 16.76 11.25"/></svg>'
   const closeIcon =
     '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
 
   // Inline styles: the site's own CSS can't easily restyle (or break) the bubble.
   const button = document.createElement('button')
   button.type = 'button'
-  button.dataset.agentBubble = '' // marks what this script added, so a page can remove it
+  button.dataset.bolhia = '' // marks what this script added, so a page can remove it
   button.setAttribute('aria-label', 'Open chat')
   button.innerHTML = chatIcon
   Object.assign(button.style, {
@@ -45,7 +46,7 @@
 
   function createFrame() {
     frame = document.createElement('iframe')
-    frame.dataset.agentBubble = ''
+    frame.dataset.bolhia = ''
     frame.src = `${serviceOrigin}/frame/${encodeURIComponent(agentId)}`
     frame.title = 'Chat'
     Object.assign(frame.style, {
@@ -75,7 +76,7 @@
 
   // The frame's own close button asks us to close it. Only messages from our frame count.
   window.addEventListener('message', event => {
-    if (event.origin === serviceOrigin && event.data === 'agent-bubble:close') setOpen((isOpen = false))
+    if (event.origin === serviceOrigin && event.data === 'bolhia:close') setOpen((isOpen = false))
   })
 
   // `async` scripts can run before <body> exists.

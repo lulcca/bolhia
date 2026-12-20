@@ -3,10 +3,10 @@ import { buildEmbedSnippet } from '../../app/utils/embed-snippet'
 
 describe('buildEmbedSnippet', () => {
   it('builds the script tag with the agent public ID', () => {
-    const snippet = buildEmbedSnippet('agt_123', 'https://widget.agent-bubble.dev')
+    const snippet = buildEmbedSnippet('agt_123', 'https://widget.bolhia.dev')
 
     expect(snippet).toBe(
-      '<script src="https://widget.agent-bubble.dev/widget.js" data-agent-id="agt_123" async></script>'
+      '<script src="https://widget.bolhia.dev/widget.js" data-agent-id="agt_123" async></script>'
     )
   })
 

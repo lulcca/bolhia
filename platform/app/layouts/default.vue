@@ -14,8 +14,8 @@ const menu = [[{ label: 'Log out', icon: 'i-lucide-log-out', onSelect: logout }]
     <header class="border-b border-default">
       <UContainer class="h-14 flex items-center justify-between">
         <NuxtLink to="/" class="flex items-center gap-2 font-semibold">
-          <UIcon name="i-lucide-bot" class="size-5 text-primary" />
-          agent-bubble
+          <UIcon name="i-bolhia-logo" class="size-5 text-primary" />
+          <AppName />
         </NuxtLink>
         <div class="flex items-center gap-1">
           <UColorModeButton />

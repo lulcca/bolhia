@@ -1,4 +1,6 @@
-# agent-bubble
+# BolhIA
+
+_bolha_ (Portuguese for "bubble") + _IA_ (Portuguese for "AI").
 
 A platform to create AI agents, paste their documentation, and get a script that
 shows a chat bubble on any website.

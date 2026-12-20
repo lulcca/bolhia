@@ -1,9 +1,12 @@
+# Fixed project name: containers and volumes are called bolhia-*, whatever the folder is named.
+name: bolhia
+
 # Development: `pnpm dev` starts everything. Your code is mounted into the containers,
 # so saving a file in the editor reloads the service, just like running it on your Mac.
 # Ports are bound to 127.0.0.1: only your Mac can reach them, not other devices on the network.
 x-database-url: &database-url
   # Inside Docker, "localhost" is the container itself: the database is reached by its service name.
-  DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:-agent}@db:5432/${POSTGRES_DB:-agent_bubble}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:-agent}@db:5432/${POSTGRES_DB:-bolhia}
 
 services:
   db:
@@ -12,7 +15,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agent}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent}
-      POSTGRES_DB: ${POSTGRES_DB:-agent_bubble}
+      POSTGRES_DB: ${POSTGRES_DB:-bolhia}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

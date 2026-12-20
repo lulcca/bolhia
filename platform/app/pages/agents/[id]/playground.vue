@@ -19,7 +19,7 @@ useHead({
 })
 
 // The script adds the bubble to <body>, outside Vue: remove it when leaving the page.
-onBeforeUnmount(() => document.querySelectorAll('[data-agent-bubble]').forEach(element => element.remove()))
+onBeforeUnmount(() => document.querySelectorAll('[data-bolhia]').forEach(element => element.remove()))
 </script>
 
 <template>

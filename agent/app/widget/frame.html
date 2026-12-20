@@ -102,7 +102,7 @@
 
     <script>
       const AGENT_ID = document.body.dataset.agentId
-      const STORAGE_KEY = `agent-bubble:${AGENT_ID}`
+      const STORAGE_KEY = `bolhia:${AGENT_ID}`
       const EXPIRES_AFTER = 24 * 60 * 60 * 1000 // a conversation idle for a day starts over
       const MAX_HISTORY = 20 // the most the /chat route accepts
       const GREETING = 'Hi! How can I help you?'
@@ -225,7 +225,7 @@
       })
 
       // The bubble lives on the owner's page: ask it to close us. The message carries no data.
-      document.getElementById('close').addEventListener('click', () => parent.postMessage('agent-bubble:close', '*'))
+      document.getElementById('close').addEventListener('click', () => parent.postMessage('bolhia:close', '*'))
 
       render()
     </script>
