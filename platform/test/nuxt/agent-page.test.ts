@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import AgentPage from '~/pages/agents/[id].vue'
+import AgentPage from '~/pages/agents/[id]/index.vue'
 
 const agent = {
   id: '6f1c3a52-1111-4f3e-9b55-1c2d3e4f5a6b',
@@ -35,5 +35,13 @@ describe('Agent page', () => {
 
     const tabs = wrapper.findAll('[role="tab"]').map(tab => tab.text())
     expect(tabs).toEqual(['Settings', 'Leads'])
+  })
+
+  it('opens the Playground in a new tab', async () => {
+    const wrapper = await mountSuspended(AgentPage, { route: `/agents/${agent.id}` })
+
+    const playground = wrapper.find(`a[href="/agents/${agent.id}/playground"]`)
+    expect(playground.text()).toBe('Playground')
+    expect(playground.attributes('target')).toBe('_blank')
   })
 })

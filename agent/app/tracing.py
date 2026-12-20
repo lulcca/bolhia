@@ -78,16 +78,19 @@ def shutdown_tracing() -> None:
 
 
 @contextmanager
-def trace_chat(agent: AgentConfig, message: str) -> Iterator[LangfuseSpan | None]:
+def trace_chat(agent: AgentConfig, message: str, conversation_id: str | None = None) -> Iterator[LangfuseSpan | None]:
     """Groups everything one visitor message triggers (question rewrite, answer, tools) into one
-    Langfuse trace, tagged with the agent so traces can be filtered per agent."""
+    Langfuse trace, tagged with the agent so traces can be filtered per agent. Traces with the same
+    conversation_id form a Langfuse session: the whole conversation, message by message."""
     if langfuse is None:
         yield None
         return
     with (
         # The message is masked on export by mask_contacts_in_spans, like everything else.
         langfuse.start_as_current_observation(name="chat", input=message) as span,
-        propagate_attributes(trace_name="chat", tags=[agent.name], metadata={"agent_id": str(agent.id)}),
+        propagate_attributes(
+            trace_name="chat", session_id=conversation_id, tags=[agent.name], metadata={"agent_id": str(agent.id)}
+        ),
     ):
         yield span
 

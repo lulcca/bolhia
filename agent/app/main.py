@@ -4,8 +4,11 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.templating import Jinja2Templates
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 from pydantic_ai.embeddings import Embedder
@@ -77,6 +80,8 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2_000)
     # The conversation so far, oldest first. Capped so a visitor can't make each request huge (and costly).
     history: list[HistoryMessage] = Field(default=[], max_length=20)
+    # Random ID the widget creates per conversation: groups its messages into one Langfuse session.
+    conversation_id: str | None = Field(default=None, max_length=64)
 
 
 class ChatResponse(BaseModel):
@@ -111,7 +116,7 @@ async def chat(
         return ChatResponse(reply=LIMIT_REACHED_REPLY)
 
     usage = RunUsage()
-    with trace_chat(agent, body.message) as trace:
+    with trace_chat(agent, body.message, body.conversation_id) as trace:
         try:
             reply = await answer(agent, body.message, body.history, repository, embedder, usage)
         finally:
@@ -136,3 +141,42 @@ async def replace_agent_chunks(agent_id: UUID, repository: Repository, embedder:
     embeddings = (await embedder.embed_documents([chunk.text for chunk in chunks])).embeddings if chunks else []
     await repository.replace_chunks(agent_id, chunks, embeddings)
     return ChunksResponse(chunks=len(chunks))
+
+
+# --- The chat bubble: what the agent owner's site loads ---
+
+WIDGET_DIR = Path(__file__).parent / "widget"
+templates = Jinja2Templates(directory=WIDGET_DIR)
+
+
+def frame_ancestors(allowed_domains: list[str]) -> str:
+    """The sites allowed to show the chat in an iframe, as a CSP `frame-ancestors` value.
+
+    The browser enforces it: on any other site, the chat page refuses to load. A domain without a
+    port matches any port (`localhost` allows `localhost:5500`). The platform is always allowed, for
+    its Playground; with no domains, that's the only place the chat shows up.
+    """
+    sites = [domain if ":" in domain else f"{domain}:*" for domain in allowed_domains]
+    return " ".join([settings.platform_url, *sites])
+
+
+@app.get("/widget.js")
+def widget_script() -> FileResponse:
+    """The script owners paste into their site: draws the bubble and opens the chat frame."""
+    # Short cache: owners get fixes within minutes, and browsers don't re-download it on every page.
+    return FileResponse(
+        WIDGET_DIR / "widget.js", media_type="text/javascript", headers={"Cache-Control": "public, max-age=300"}
+    )
+
+
+@app.get("/frame/{public_id}", response_class=HTMLResponse)
+async def chat_frame(request: Request, public_id: str, repository: Repository) -> HTMLResponse:
+    """The chat itself, opened by widget.js in an iframe, only on the agent's allowed domains."""
+    agent = await repository.get_active_by_public_id(public_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    response = templates.TemplateResponse(
+        request, "frame.html", {"agent_name": agent.name, "public_id": public_id}
+    )
+    response.headers["Content-Security-Policy"] = f"frame-ancestors {frame_ancestors(agent.allowed_domains)}"
+    return response

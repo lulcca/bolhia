@@ -30,6 +30,12 @@ docker-compose    Postgres (with pgvector), shared by both, and Redis for the ra
   fixed copy of the bakery docs. Scores: `retrieval_hit` (rule: the right section was found),
   `answer_correct` (LLM judge with the docs) and `contact_request` (asks for a contact only when it
   doesn't know). Each run is a Langfuse experiment, so runs can be compared side by side.
+- **Chat bubble** (served by the agent service): `widget.js` draws the bubble on the owner's site and
+  opens our chat page (`/frame/<public id>`) in an iframe. The page's CSP `frame-ancestors` lists the
+  agent's allowed domains, so browsers refuse to show it anywhere else (a domain without a port: any
+  port). The platform is always allowed, for the agent's **Playground** page (a blank page with the
+  bubble, to test the agent right away), so an agent with no domains only shows up there. The conversation stays in the visitor's browser (`localStorage`, reset
+  after a day idle) and its ID groups the messages into one Langfuse session.
 - **Model configurable per agent** (provider + model in the table). Only OpenAI is enabled;
   the others show as "coming soon".
 

@@ -43,6 +43,8 @@ services:
     environment:
       <<: *database-url
       REDIS_URL: redis://redis:6379
+      # Where the browser opens the platform: its Playground may always show the chat.
+      PLATFORM_URL: http://localhost:3000
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

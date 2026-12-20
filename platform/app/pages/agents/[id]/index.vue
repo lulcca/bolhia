@@ -45,8 +45,19 @@ async function remove() {
 
 <template>
   <div v-if="agent" class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-    <div class="flex flex-col items-start gap-2">
-      <UButton to="/" variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" label="Back" class="-ml-2.5" />
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <UButton to="/" variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" label="Back" class="-ml-2.5" />
+        <!-- A new tab: the owner keeps this page open to edit, save and test again in the Playground -->
+        <UButton
+          :to="`/agents/${agent.id}/playground`"
+          target="_blank"
+          variant="soft"
+          size="sm"
+          icon="i-lucide-message-circle"
+          label="Playground"
+        />
+      </div>
       <h1 class="text-2xl font-semibold">{{ agent.name }}</h1>
     </div>
 

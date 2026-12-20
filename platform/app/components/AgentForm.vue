@@ -23,7 +23,16 @@ const state = reactive<AgentInput>({
 const providerItems = MODEL_PROVIDERS.map(p => ({ label: p.label, value: p.value, disabled: !p.available }))
 const modelItems = [...OPENAI_MODELS]
 
+// Warn before leaving with unsaved edits (Back, Playground or any link). Submitting counts as saved.
+let savedState = JSON.stringify(state)
+onBeforeRouteLeave(() => {
+  if (JSON.stringify(state) !== savedState && !window.confirm('You have unsaved changes. Leave anyway?')) {
+    return false
+  }
+})
+
 function onSubmit(event: FormSubmitEvent<AgentData>) {
+  savedState = JSON.stringify(state)
   emit('submit', event.data)
 }
 </script>
@@ -53,7 +62,7 @@ function onSubmit(event: FormSubmitEvent<AgentData>) {
     <UFormField
       label="Allowed domains"
       name="allowedDomains"
-      description="Sites where the chat bubble can appear, e.g. mystore.com. Separate them with Enter or a comma."
+      description="Sites where the chat bubble can appear, e.g. mystore.com. Separate them with Enter or a comma. With no sites, it only shows in the Playground."
     >
       <!-- Turn typed text into a tag on blur, Tab, comma or paste, so a domain is never silently dropped -->
       <UInputTags

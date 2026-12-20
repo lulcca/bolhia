@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     database_url: str
     # Keeps the visitors' message counters (rate limit). Docker sets it to the `redis` service.
     redis_url: str = "redis://localhost:6379"
+    # The Nuxt platform's address: its Playground can always show the chat, whatever the agent's domains.
+    platform_url: str = "http://localhost:3000"
     openai_api_key: str | None = None
     # Shared secret for platform -> agent service calls. Nuxt only reads variables
     # prefixed with NUXT_, so both services use that name for the same value.

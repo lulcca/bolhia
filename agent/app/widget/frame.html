@@ -1,0 +1,233 @@
+<!doctype html>
+<!-- The chat page inside the bubble's iframe, rendered by Jinja: agent_name and public_id are
+     HTML-escaped, so neither can inject markup or script. The script reads the agent's ID from
+     <body data-agent-id>, which keeps it plain JavaScript for the editor. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ agent_name }}</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: #18181b;
+        background: #fff;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 12px 8px 12px 16px;
+        background: #ec4899;
+        color: #fff;
+      }
+      header h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }
+      header button {
+        width: 32px;
+        height: 32px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: #fff;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      header button:hover { background: rgba(255, 255, 255, 0.2); }
+      #messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .message {
+        max-width: 85%;
+        padding: 8px 12px;
+        border-radius: 14px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .assistant { align-self: flex-start; background: #f4f4f5; border-bottom-left-radius: 4px; }
+      .user { align-self: flex-end; background: #ec4899; color: #fff; border-bottom-right-radius: 4px; }
+      .typing { color: #71717a; letter-spacing: 2px; }
+      .notice { align-self: center; font-size: 13px; color: #b91c1c; text-align: center; }
+      form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #e4e4e7; }
+      textarea {
+        flex: 1;
+        resize: none;
+        padding: 8px 12px;
+        border: 1px solid #d4d4d8;
+        border-radius: 10px;
+        font: inherit;
+        max-height: 120px;
+      }
+      textarea:focus { outline: 2px solid #ec4899; outline-offset: -1px; border-color: transparent; }
+      form button {
+        padding: 0 16px;
+        border: none;
+        border-radius: 10px;
+        background: #ec4899;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      form button:disabled { opacity: 0.5; cursor: default; }
+    </style>
+  </head>
+  <body data-agent-id="{{ public_id }}">
+    <header>
+      <h1>{{ agent_name }}</h1>
+      <button type="button" id="new-chat" aria-label="Start a new conversation" title="New conversation">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button type="button" id="close" aria-label="Close chat" title="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </header>
+
+    <div id="messages" aria-live="polite"></div>
+
+    <form id="form">
+      <textarea id="input" rows="1" maxlength="2000" placeholder="Type your question…" aria-label="Message"></textarea>
+      <button type="submit" id="send">Send</button>
+    </form>
+
+    <script>
+      const AGENT_ID = document.body.dataset.agentId
+      const STORAGE_KEY = `agent-bubble:${AGENT_ID}`
+      const EXPIRES_AFTER = 24 * 60 * 60 * 1000 // a conversation idle for a day starts over
+      const MAX_HISTORY = 20 // the most the /chat route accepts
+      const GREETING = 'Hi! How can I help you?'
+
+      const messagesEl = document.getElementById('messages')
+      const form = document.getElementById('form')
+      const input = document.getElementById('input')
+      const sendButton = document.getElementById('send')
+
+      // The conversation lives in this browser (localStorage): the widget sends it with every message.
+      function newConversation() {
+        return { conversationId: crypto.randomUUID(), messages: [], updatedAt: Date.now() }
+      }
+
+      function loadConversation() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+          if (saved && Date.now() - saved.updatedAt < EXPIRES_AFTER) return saved
+        } catch {
+          // Storage blocked or corrupted: just start fresh.
+        }
+        return newConversation()
+      }
+
+      function saveConversation() {
+        conversation.updatedAt = Date.now()
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(conversation))
+        } catch {
+          // Some browsers block storage in iframes: the chat still works, it just won't be remembered.
+        }
+      }
+
+      let conversation = loadConversation()
+
+      function bubble(role, text, extraClass) {
+        const el = document.createElement('div')
+        el.className = `message ${role} ${extraClass || ''}`
+        el.textContent = text // textContent, never innerHTML: replies can't inject markup
+        messagesEl.appendChild(el)
+        messagesEl.scrollTop = messagesEl.scrollHeight
+        return el
+      }
+
+      function notice(text) {
+        const el = document.createElement('div')
+        el.className = 'notice'
+        el.textContent = text
+        messagesEl.appendChild(el)
+        messagesEl.scrollTop = messagesEl.scrollHeight
+      }
+
+      function render() {
+        messagesEl.replaceChildren()
+        bubble('assistant', GREETING) // shown, but not part of the history sent to the agent
+        for (const message of conversation.messages) bubble(message.role, message.content)
+      }
+
+      async function send(text) {
+        const history = conversation.messages.slice(-MAX_HISTORY)
+        conversation.messages.push({ role: 'user', content: text })
+        bubble('user', text)
+        const typing = bubble('assistant', '•••', 'typing')
+        sendButton.disabled = true
+
+        try {
+          const response = await fetch('/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              agent_id: AGENT_ID,
+              message: text,
+              history,
+              conversation_id: conversation.conversationId
+            })
+          })
+          if (!response.ok) {
+            const tooMany = response.status === 429
+            throw new Error(tooMany ? (await response.json()).detail : 'Something went wrong. Please try again.')
+          }
+          const { reply } = await response.json()
+          typing.remove()
+          conversation.messages.push({ role: 'assistant', content: reply })
+          bubble('assistant', reply)
+          saveConversation()
+        } catch (error) {
+          // Undo the message, so the visitor can simply send it again.
+          typing.remove()
+          conversation.messages.pop()
+          messagesEl.lastElementChild.remove()
+          input.value = text
+          notice(error instanceof TypeError ? 'You seem to be offline. Please try again.' : error.message)
+        } finally {
+          sendButton.disabled = false
+          input.focus()
+        }
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault()
+        const text = input.value.trim()
+        if (!text || sendButton.disabled) return
+        input.value = ''
+        send(text)
+      })
+
+      // Enter sends, Shift+Enter adds a new line.
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault()
+          form.requestSubmit()
+        }
+      })
+
+      document.getElementById('new-chat').addEventListener('click', () => {
+        conversation = newConversation()
+        saveConversation()
+        render()
+        input.focus()
+      })
+
+      // The bubble lives on the owner's page: ask it to close us. The message carries no data.
+      document.getElementById('close').addEventListener('click', () => parent.postMessage('agent-bubble:close', '*'))
+
+      render()
+    </script>
+  </body>
+</html>
