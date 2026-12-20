@@ -7,6 +7,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.embeddings import Embedder
 from pydantic_ai.models import Model
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.usage import RunUsage
 
 from .agents import AgentConfig, AgentRepository
 from .chunking import Chunk
@@ -94,12 +95,12 @@ without the conversation, to search the business's documentation.
 REWRITE_HISTORY = 6  # the last few messages are enough context, and keep this extra call cheap
 
 
-async def build_search_query(message: str, history: list[HistoryMessage], model: Model) -> str:
+async def build_search_query(message: str, history: list[HistoryMessage], model: Model, usage: RunUsage) -> str:
     """The text we search the documentation with. A first message is used as is: no extra call."""
     if not history:
         return message
     transcript = "\n".join(f"{m.role}: {m.content}" for m in history[-REWRITE_HISTORY:])
-    result = await rewrite_agent.run(f"{transcript}\nuser: {message}", model=model)
+    result = await rewrite_agent.run(f"{transcript}\nuser: {message}", model=model, usage=usage)
     return result.output.strip() or message
 
 
@@ -119,10 +120,13 @@ async def answer(
     history: list[HistoryMessage],
     repository: AgentRepository,
     embedder: Embedder,
+    usage: RunUsage,
 ) -> str:
+    """Answers the visitor. Every LLM call adds its tokens to `usage`, so the caller can record
+    them even if this fails halfway (the calls made before the failure were still paid for)."""
     model = build_chat_model(agent)  # first, so a missing key fails before we pay for anything
     # Retrieval: make the question standalone, turn it into numbers and fetch the 5 closest chunks.
-    search_query = await build_search_query(message, history, model)
+    search_query = await build_search_query(message, history, model, usage)
     embedding = await embedder.embed_query(search_query)
     chunks = await repository.search_chunks(agent.id, search_query, embedding.embeddings[0])
     result = await chat_agent.run(
@@ -130,5 +134,6 @@ async def answer(
         message_history=to_model_messages(history),
         deps=ChatContext(agent, chunks, repository),
         model=model,
+        usage=usage,
     )
     return result.output

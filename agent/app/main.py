@@ -9,19 +9,26 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 from pydantic_ai.embeddings import Embedder
+from pydantic_ai.usage import RunUsage
+from redis.asyncio import Redis
 
 from .agents import AgentRepository
 from .chat import HistoryMessage, answer
 from .chunking import chunk_document
 from .config import settings
 from .llm import ProviderNotConfiguredError, build_embedder
+from .rate_limit import RateLimiter
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # A pool keeps a few connections open and reuses them, instead of connecting on every message.
-    async with AsyncConnectionPool(settings.database_url, min_size=1, max_size=10) as pool:
+    async with (
+        AsyncConnectionPool(settings.database_url, min_size=1, max_size=10) as pool,
+        Redis.from_url(settings.redis_url) as redis,
+    ):
         app.state.pool = pool
+        app.state.redis = redis
         yield
 
 
@@ -42,6 +49,10 @@ def get_embedder() -> Embedder:
     return build_embedder()
 
 
+def get_rate_limiter(request: Request) -> RateLimiter:
+    return RateLimiter(request.app.state.redis)
+
+
 def require_internal_secret(x_internal_secret: Annotated[str, Header()] = "") -> None:
     """Only the platform may call internal routes. compare_digest takes the same time for any
     wrong guess, so the secret can't be discovered by timing the responses."""
@@ -52,6 +63,10 @@ def require_internal_secret(x_internal_secret: Annotated[str, Header()] = "") ->
 
 Repository = Annotated[AgentRepository, Depends(get_repository)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
+
+# What visitors see once the agent used up its monthly tokens. No LLM call: it costs nothing.
+LIMIT_REACHED_REPLY = "This assistant is unavailable right now. Please try again later."
 
 
 class ChatRequest(BaseModel):
@@ -75,11 +90,31 @@ def health() -> dict[str, str]:
 
 
 @app.post("/chat")
-async def chat(body: ChatRequest, repository: Repository, embedder: EmbedderDep) -> ChatResponse:
+async def chat(
+    body: ChatRequest, request: Request, repository: Repository, embedder: EmbedderDep, rate_limiter: RateLimiterDep
+) -> ChatResponse:
     agent = await repository.get_active_by_public_id(body.agent_id)
     if agent is None:
         raise HTTPException(status_code=404, detail="Agent not found")
-    return ChatResponse(reply=await answer(agent, body.message, body.history, repository, embedder))
+
+    # 1. Per visitor: one person (an IP address) can't flood the agent. The limit is per agent.
+    visitor_ip = request.client.host if request.client else "unknown"
+    if not await rate_limiter.allow(f"{agent.id}:{visitor_ip}", agent.visitor_messages_per_minute):
+        raise HTTPException(status_code=429, detail="Too many messages. Please wait a minute and try again.")
+
+    # 2. Per agent: the hard cap on the bill. Checked before answering, so the last answer of the
+    # month can go a little over the limit (we only know its size after it's paid for).
+    if await repository.get_monthly_tokens(agent.id) >= agent.monthly_token_limit:
+        return ChatResponse(reply=LIMIT_REACHED_REPLY)
+
+    usage = RunUsage()
+    try:
+        reply = await answer(agent, body.message, body.history, repository, embedder, usage)
+    finally:
+        # `finally` runs even if answering failed: tokens spent before the error are still counted.
+        if usage.requests:
+            await repository.record_usage(agent.id, agent.model_name, usage.input_tokens, usage.output_tokens)
+    return ChatResponse(reply=reply)
 
 
 @app.put("/agents/{agent_id}/chunks", dependencies=[Depends(require_internal_secret)])

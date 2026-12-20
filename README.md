@@ -8,16 +8,20 @@ shows a chat bubble on any website.
 ```
 platform          Nuxt + Vue + TS: where agents are created and configured
 agent             Python (FastAPI + Pydantic AI): answers the chat bubble
-docker-compose    Postgres (with pgvector), shared by both
+docker-compose    Postgres (with pgvector), shared by both, and Redis for the rate limit
 ```
 
 ## Decisions so far
 
 - The chat bubble talks **directly to the Python service**; Nuxt is only the creation platform.
 - **One Postgres**: Nuxt owns the schema and migrations (Drizzle, in `platform/server/db`);
-  Python reads the configuration and only writes to `usage_events` and `leads`.
+  Python reads the configuration and only writes to `chunks`, `usage_events` and `leads`.
 - **Three security layers**: the agent's public ID in the script (never a secret key),
-  allowed domains checked via `Origin`, and usage limits (per visitor, per agent, monthly quota).
+  allowed domains (the widget's iframe sends them as CSP `frame-ancestors`, so browsers only show
+  the bubble on those sites), and usage limits:
+  - **Per visitor**: messages per minute per IP, counted in Redis. Over it, `/chat` returns 429.
+  - **Per agent**: tokens per calendar month (UTC), summed from `usage_events`. Over it, the agent
+    replies with a fixed "unavailable" message and doesn't call the LLM.
 - **Model configurable per agent** (provider + model in the table). Only OpenAI is enabled;
   the others show as "coming soon".
 
@@ -27,7 +31,7 @@ Node 26 (`.nvmrc`), pnpm 12, Python 3.15 (managed by uv), Postgres 19 + pgvector
 
 ## Running
 
-Everything (Postgres, the Nuxt platform and the Python agent service) runs in Docker:
+Everything (Postgres, Redis, the Nuxt platform and the Python agent service) runs in Docker:
 
 ```bash
 cp .env.example .env     # then fill in the keys (see below)

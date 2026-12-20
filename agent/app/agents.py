@@ -18,6 +18,8 @@ class AgentConfig(BaseModel):
     allowed_domains: list[str]
     model_provider: Literal["openai", "anthropic", "google"]
     model_name: str
+    monthly_token_limit: int
+    visitor_messages_per_minute: int
 
 
 def to_vector(embedding: Sequence[float]) -> str:
@@ -67,7 +69,8 @@ class AgentRepository:
             # %s is a query parameter: psycopg escapes it, so this is safe from SQL injection.
             await cur.execute(
                 """
-                SELECT id, name, instructions, allowed_domains, model_provider, model_name
+                SELECT id, name, instructions, allowed_domains, model_provider, model_name,
+                       monthly_token_limit, visitor_messages_per_minute
                 FROM agents
                 WHERE public_id = %s AND status = 'active'
                 """,
@@ -116,4 +119,28 @@ class AgentRepository:
             await conn.execute(
                 "INSERT INTO leads (agent_id, contact, question, name) VALUES (%s, %s, %s, %s)",
                 (agent_id, contact, question, name),
+            )
+
+    async def get_monthly_tokens(self, agent_id: UUID) -> int:
+        """Tokens the agent used this calendar month (UTC), the number the monthly limit is checked against."""
+        async with self.pool.connection() as conn:
+            cur = await conn.execute(
+                """
+                SELECT coalesce(sum(input_tokens + output_tokens), 0)
+                FROM usage_events
+                WHERE agent_id = %s AND created_at >= date_trunc('month', now(), 'UTC')
+                """,
+                (agent_id,),
+            )
+            row = await cur.fetchone()
+        return row[0]
+
+    async def record_usage(self, agent_id: UUID, model_name: str, input_tokens: int, output_tokens: int) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                """
+                INSERT INTO usage_events (agent_id, model_name, input_tokens, output_tokens)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (agent_id, model_name, input_tokens, output_tokens),
             )

@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore")
 
     database_url: str
+    # Keeps the visitors' message counters (rate limit). Docker sets it to the `redis` service.
+    redis_url: str = "redis://localhost:6379"
     openai_api_key: str | None = None
     # Shared secret for platform -> agent service calls. Nuxt only reads variables
     # prefixed with NUXT_, so both services use that name for the same value.
