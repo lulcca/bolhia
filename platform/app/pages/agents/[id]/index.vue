@@ -39,7 +39,7 @@ const confirmDelete = ref(false)
 async function remove() {
   await $fetch(`/api/agents/${route.params.id}`, { method: 'DELETE' })
   toast.add({ title: 'Agent deleted', color: 'success' })
-  await navigateTo('/')
+  await navigateTo('/agents')
 }
 </script>
 
@@ -47,7 +47,7 @@ async function remove() {
   <div v-if="agent" class="mx-auto flex w-full max-w-3xl flex-col gap-6">
     <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between">
-        <UButton to="/" variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" label="Back" class="-ml-2.5" />
+        <UButton to="/agents" variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" label="Back" class="-ml-2.5" />
         <!-- A new tab: the owner keeps this page open to edit, save and test again in the Playground -->
         <UButton
           :to="`/agents/${agent.id}/playground`"

@@ -21,7 +21,9 @@ export default defineNuxtConfig({
     internalApiSecret: '',
     public: {
       // Where the chat bubble script is served from (NUXT_PUBLIC_WIDGET_URL in production).
-      widgetUrl: 'http://localhost:8000'
+      widgetUrl: 'http://localhost:8000',
+      // The platform's public address (NUXT_PUBLIC_SITE_URL in production): canonical links and the sitemap.
+      siteUrl: 'http://localhost:3000'
     }
   }
 })

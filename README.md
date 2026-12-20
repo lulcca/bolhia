@@ -38,6 +38,9 @@ docker-compose    Postgres (with pgvector), shared by both, and Redis for the ra
   port). The platform is always allowed, for the agent's **Playground** page (a blank page with the
   bubble, to test the agent right away), so an agent with no domains only shows up there. The conversation stays in the visitor's browser (`localStorage`, reset
   after a day idle) and its ID groups the messages into one Langfuse session.
+- **Public landing page** at `/` (the app itself lives under `/agents`, behind login). Rendered on the
+  server with meta tags, Open Graph, a canonical link and JSON-LD; `/robots.txt` and `/sitemap.xml`
+  are routes that use `NUXT_PUBLIC_SITE_URL`, the platform's public address.
 - **Model configurable per agent** (provider + model in the table). Only OpenAI is enabled;
   the others show as "coming soon".
 

@@ -19,7 +19,7 @@ async function create(data: AgentData) {
 <template>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
     <div class="flex flex-col items-start gap-2">
-      <UButton to="/" variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" label="Back" class="-ml-2.5" />
+      <UButton to="/agents" variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" label="Back" class="-ml-2.5" />
       <h1 class="text-2xl font-semibold">New agent</h1>
     </div>
     <UCard>

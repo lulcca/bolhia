@@ -9,7 +9,7 @@ export default defineOAuthGitHubEventHandler({
     await setUserSession(event, {
       user: { id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl }
     })
-    return sendRedirect(event, '/')
+    return sendRedirect(event, '/agents')
   },
   onError(event, error) {
     console.error('GitHub login failed:', error)
