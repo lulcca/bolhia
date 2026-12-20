@@ -1,0 +1,39 @@
+{
+  "name": "platform",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev --dotenv ../.env",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run --project unit",
+    "test:nuxt": "vitest run --project nuxt",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.168",
+    "@nuxt/ui": "^4.13.3",
+    "drizzle-orm": "^0.45.4",
+    "nuxt": "^4.7.1",
+    "nuxt-auth-utils": "^0.6.5",
+    "postgres": "^4.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nuxt/test-utils": "^4.5.0",
+    "@vue/test-utils": "^2.6.0",
+    "drizzle-kit": "^0.31.11",
+    "happy-dom": "^21.0.4",
+    "vitest": "^5.1.2"
+  }
+}
