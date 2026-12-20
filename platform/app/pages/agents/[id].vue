@@ -18,8 +18,8 @@ async function save(data: AgentData) {
   try {
     agent.value = await $fetch(`/api/agents/${route.params.id}`, { method: 'PUT', body: data })
     toast.add({ title: 'Changes saved', color: 'success' })
-  } catch {
-    toast.add({ title: "Couldn't save your changes", color: 'error' })
+  } catch (error) {
+    toast.add({ title: "Couldn't save your changes", description: serverErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }

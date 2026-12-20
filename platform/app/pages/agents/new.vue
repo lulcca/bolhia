@@ -8,8 +8,8 @@ async function create(data: AgentData) {
     const agent = await $fetch('/api/agents', { method: 'POST', body: data })
     toast.add({ title: 'Agent created', color: 'success' })
     await navigateTo(`/agents/${agent.id}`)
-  } catch {
-    toast.add({ title: "Couldn't create the agent", color: 'error' })
+  } catch (error) {
+    toast.add({ title: "Couldn't create the agent", description: serverErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
   }
