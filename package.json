@@ -1,0 +1,16 @@
+{
+  "name": "agent-bubble",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev:platform": "pnpm --filter platform dev",
+    "dev:agent": "cd agent && uv run fastapi dev app/main.py --port 8000",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "test:platform": "pnpm --filter platform test",
+    "test:agent": "cd agent && uv run pytest",
+    "db:generate": "pnpm --filter platform db:generate",
+    "db:migrate": "pnpm --filter platform db:migrate",
+    "db:studio": "pnpm --filter platform db:studio"
+  }
+}

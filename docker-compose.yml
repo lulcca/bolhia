@@ -1,0 +1,21 @@
+services:
+  db:
+    # Postgres with the pgvector extension installed (for semantic search later)
+    image: pgvector/pgvector:pg19
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent}
+      POSTGRES_DB: ${POSTGRES_DB:-agent_bubble}
+    ports:
+      - "5432:5432"
+    volumes:
+      # Since Postgres 18 the volume points to /var/lib/postgresql (no /data)
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agent}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
