@@ -24,6 +24,22 @@ describe('AgentForm', () => {
     })
   })
 
+  it('pauses the agent only when the form is saved', async () => {
+    const wrapper = await mountSuspended(AgentForm, {
+      props: { submitLabel: 'Save changes', initial: { name: 'Support', status: 'active' } }
+    })
+
+    await wrapper.find('[role="switch"]').trigger('click')
+    expect(wrapper.text()).toContain('Paused')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const [[data]] = wrapper.emitted('submit') as [[AgentData]]
+    expect(data.status).toBe('paused')
+  })
+
   it('does not submit without a name and shows the error', async () => {
     const wrapper = await mountSuspended(AgentForm, { props: { submitLabel: 'Create agent' } })
 

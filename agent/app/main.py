@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from psycopg_pool import AsyncConnectionPool
@@ -167,6 +167,20 @@ def widget_script() -> FileResponse:
     return FileResponse(
         WIDGET_DIR / "widget.js", media_type="text/javascript", headers={"Cache-Control": "public, max-age=300"}
     )
+
+
+class WidgetStatus(BaseModel):
+    active: bool
+
+
+@app.get("/widget/{public_id}/status")
+async def widget_status(public_id: str, repository: Repository, response: Response) -> WidgetStatus:
+    """Asked by widget.js before drawing the bubble: a paused (or unknown) agent shows nothing at all."""
+    agent = await repository.get_active_by_public_id(public_id)
+    # widget.js runs on the owner's site, another origin: without this header (CORS), the browser
+    # makes the request but won't let the script read the answer. Nothing here is private.
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    return WidgetStatus(active=agent is not None)
 
 
 @app.get("/frame/{public_id}", response_class=HTMLResponse)

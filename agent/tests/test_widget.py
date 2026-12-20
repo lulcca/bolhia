@@ -34,6 +34,18 @@ def test_chat_frame_returns_404_for_unknown_agent(client: TestClient) -> None:
     assert client.get("/frame/agt_nobody").status_code == 404
 
 
+def test_widget_status_says_an_active_agent_is_active(client: TestClient) -> None:
+    response = client.get("/widget/agt_bakery/status")
+    assert response.json() == {"active": True}
+    # Readable by widget.js on any site
+    assert response.headers["access-control-allow-origin"] == "*"
+
+
+def test_widget_status_hides_paused_and_unknown_agents(client: TestClient) -> None:
+    # The repository only finds active agents, so a paused one looks like an unknown one.
+    assert client.get("/widget/agt_nobody/status").json() == {"active": False}
+
+
 @pytest.mark.parametrize(
     ("domains", "header"),
     [

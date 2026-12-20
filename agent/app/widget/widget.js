@@ -79,7 +79,14 @@
     if (event.origin === serviceOrigin && event.data === 'bolhia:close') setOpen((isOpen = false))
   })
 
-  // `async` scripts can run before <body> exists.
-  if (document.body) document.body.appendChild(button)
-  else document.addEventListener('DOMContentLoaded', () => document.body.appendChild(button))
+  // Only an active agent gets a bubble: a paused one (or a typo in data-agent-id) shows nothing.
+  fetch(`${serviceOrigin}/widget/${encodeURIComponent(agentId)}/status`)
+    .then(response => response.json())
+    .then(({ active }) => {
+      if (!active) return
+      // `async` scripts can run before <body> exists.
+      if (document.body) document.body.appendChild(button)
+      else document.addEventListener('DOMContentLoaded', () => document.body.appendChild(button))
+    })
+    .catch(() => {}) // agent service unreachable: no bubble rather than a broken one
 })()

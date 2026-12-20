@@ -30,6 +30,15 @@ onBeforeUnmount(() => document.querySelectorAll('[data-bolhia]').forEach(element
       This page works like a website with your agent installed. Open the bubble in the corner to chat with it.
     </p>
     <UAlert
+      v-if="agent.status === 'paused'"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-circle-pause"
+      title="This agent is paused"
+      description="Its chat bubble is hidden, here and on your sites. Activate it on the agent's page to chat."
+    />
+    <UAlert
+      v-else
       color="neutral"
       variant="subtle"
       icon="i-lucide-info"

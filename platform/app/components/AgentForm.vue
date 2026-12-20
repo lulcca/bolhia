@@ -17,7 +17,8 @@ const state = reactive<AgentInput>({
   modelProvider: 'openai',
   modelName: props.initial?.modelName ?? OPENAI_MODELS[0],
   monthlyTokenLimit: props.initial?.monthlyTokenLimit ?? 1_000_000,
-  visitorMessagesPerMinute: props.initial?.visitorMessagesPerMinute ?? 10
+  visitorMessagesPerMinute: props.initial?.visitorMessagesPerMinute ?? 10,
+  status: props.initial?.status ?? 'active'
 })
 
 const providerItems = MODEL_PROVIDERS.map(p => ({ label: p.label, value: p.value, disabled: !p.available }))
@@ -94,8 +95,16 @@ function onSubmit(event: FormSubmitEvent<AgentData>) {
       </UFormField>
     </div>
 
-    <div class="flex justify-end gap-3">
+    <div class="flex items-center justify-end gap-3">
       <slot name="actions" />
+      <!-- Only on an existing agent: a new one starts active. Like every field, it applies on Save. -->
+      <USwitch
+        v-if="initial"
+        :model-value="state.status === 'active'"
+        :label="state.status === 'active' ? 'Active' : 'Paused'"
+        class="mr-2"
+        @update:model-value="active => (state.status = active ? 'active' : 'paused')"
+      />
       <UButton type="submit" :label="submitLabel" :loading="loading" />
     </div>
   </UForm>

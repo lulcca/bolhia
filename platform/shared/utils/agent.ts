@@ -35,7 +35,9 @@ export const agentSchema = z.object({
   modelProvider: z.literal('openai'),
   modelName: z.enum(OPENAI_MODELS, 'Choose a model'),
   monthlyTokenLimit: z.number().int().min(1_000).max(100_000_000),
-  visitorMessagesPerMinute: z.number().int().min(1).max(120)
+  visitorMessagesPerMinute: z.number().int().min(1).max(120),
+  // Paused: the agent service hides the bubble and refuses chats.
+  status: z.enum(['active', 'paused']).default('active')
 })
 
 export type AgentInput = z.input<typeof agentSchema>
