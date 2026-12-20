@@ -1,13 +1,20 @@
+# Development: `pnpm dev` starts everything. Your code is mounted into the containers,
+# so saving a file in the editor reloads the service, just like running it on your Mac.
+# Ports are bound to 127.0.0.1: only your Mac can reach them, not other devices on the network.
+x-database-url: &database-url
+  # Inside Docker, "localhost" is the container itself: the database is reached by its service name.
+  DATABASE_URL: postgresql://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:-agent}@db:5432/${POSTGRES_DB:-agent_bubble}
+
 services:
   db:
-    # Postgres with the pgvector extension installed (for semantic search later)
+    # Postgres with the pgvector extension installed (vector search for RAG)
     image: pgvector/pgvector:pg19
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agent}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent}
       POSTGRES_DB: ${POSTGRES_DB:-agent_bubble}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       # Since Postgres 18 the volume points to /var/lib/postgresql (no /data)
       - db-data:/var/lib/postgresql
@@ -17,5 +24,77 @@ services:
       timeout: 3s
       retries: 10
 
+  # Python agent service (FastAPI + Pydantic AI)
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile.dev
+    env_file: .env
+    environment:
+      <<: *database-url
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./agent:/app
+      - agent-venv:/opt/venv
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Nuxt platform (dashboard + API)
+  platform:
+    build:
+      context: ./platform
+      dockerfile: Dockerfile.dev
+    env_file: .env
+    environment:
+      <<: *database-url
+      # Server-to-server calls use the service name; the browser still uses localhost:8000.
+      NUXT_AGENT_SERVICE_URL: http://agent:8000
+      # Lets pnpm answer its own prompts (there is no terminal to type into).
+      CI: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # The whole monorepo, because the pnpm workspace and the .env live at the root.
+      - .:/repo
+      # Linux dependencies stay in Docker volumes, separate from the macOS ones on your disk.
+      - node-modules:/repo/node_modules
+      - platform-node-modules:/repo/platform/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+      agent:
+        condition: service_started
+    # "Healthy" = Nuxt answers, which also means dependencies are installed and migrations applied.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  # Drizzle Studio: browse the database at https://local.drizzle.studio
+  studio:
+    build:
+      context: ./platform
+      dockerfile: Dockerfile.dev
+    command: pnpm exec drizzle-kit studio --host 0.0.0.0 --port 4983
+    env_file: .env
+    environment:
+      <<: *database-url
+    ports:
+      - "127.0.0.1:4983:4983"
+    volumes:
+      - .:/repo
+      - node-modules:/repo/node_modules
+      - platform-node-modules:/repo/platform/node_modules
+    depends_on:
+      # Shares the platform's dependencies, so it waits until the platform has installed them.
+      platform:
+        condition: service_healthy
+
 volumes:
   db-data:
+  agent-venv:
+  node-modules:
+  platform-node-modules:

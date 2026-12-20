@@ -1,0 +1,11 @@
+# Development image: the code is mounted from your Mac (see docker-compose.yml), not copied in.
+FROM node:26.15.1-slim
+
+# Node 25+ no longer ships Corepack, so pnpm is installed directly (same version as `packageManager`).
+RUN npm install --global pnpm@12.30.1
+
+WORKDIR /repo/platform
+EXPOSE 3000
+# On every start: install anything new from the lockfile, apply pending migrations, then run Nuxt.
+# --host 0.0.0.0 makes it reachable from outside the container.
+CMD ["sh", "-c", "pnpm install --frozen-lockfile && pnpm db:migrate && pnpm exec nuxt dev --host 0.0.0.0 --dotenv ../.env"]
