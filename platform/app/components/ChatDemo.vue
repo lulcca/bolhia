@@ -112,16 +112,16 @@ onBeforeUnmount(() => {
       <div class="flex-1 rounded-md bg-white px-3 py-0.5 text-center text-xs text-zinc-500">goldencrust.com</div>
     </div>
 
-    <div ref="viewport" class="relative aspect-[4/3] overflow-hidden">
+    <div ref="viewport" class="relative aspect-4/3 overflow-hidden">
       <!-- The stage, scaled to fit; hidden until measured so it never shows at the wrong size -->
       <div
-        class="absolute top-0 left-0 h-[600px] w-[800px] origin-top-left transition-opacity duration-300"
+        class="absolute top-0 left-0 h-150 w-200 origin-top-left transition-opacity duration-300"
         :class="measured ? 'opacity-100' : 'opacity-0'"
         :style="{ transform: `scale(${fit})` }"
       >
         <!-- The camera: zooms in on the bottom-right corner, where the bubble lives -->
         <div
-          class="relative size-full origin-bottom-right transition-transform duration-[1200ms] ease-in-out"
+          class="relative size-full origin-bottom-right transition-transform duration-1200 ease-in-out"
           :style="{ transform: `scale(${zoom})` }"
         >
           <!-- The bakery's website -->
@@ -160,12 +160,12 @@ onBeforeUnmount(() => {
           >
             <div
               v-if="open"
-              class="absolute right-4 bottom-[84px] flex h-[340px] w-[280px] origin-bottom-right flex-col overflow-hidden rounded-2xl bg-white text-sm text-zinc-900 shadow-2xl ring-1 ring-black/5"
+              class="absolute right-4 bottom-21 flex h-85 w-70 origin-bottom-right flex-col overflow-hidden rounded-2xl bg-white text-sm text-zinc-900 shadow-2xl ring-1 ring-black/5"
             >
               <div class="flex items-center gap-1 bg-amber-700 py-2.5 pr-2 pl-4 text-white">
                 <span class="flex-1 font-semibold">Golden Crust Bakery</span>
                 <span class="flex size-7 items-center justify-center"><UIcon name="i-lucide-rotate-ccw" class="size-4" /></span>
-                <span class="flex size-7 items-center justify-center"><UIcon name="i-lucide-x" class="size-[18px]" /></span>
+                <span class="flex size-7 items-center justify-center"><UIcon name="i-lucide-x" class="size-4.5" /></span>
               </div>
 
               <div class="flex flex-1 flex-col justify-end gap-2 overflow-hidden p-3">
@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
               </div>
 
               <div class="flex gap-2 border-t border-zinc-200 p-2.5">
-                <div class="flex-1 rounded-[10px] border px-3 py-1.5 break-words" :class="draft ? 'border-amber-700' : 'border-zinc-300 text-zinc-400'">
+                <div class="flex-1 rounded-[10px] border px-3 py-1.5 wrap-break-word" :class="draft ? 'border-amber-700' : 'border-zinc-300 text-zinc-400'">
                   {{ draft || 'Type your question…' }}<span v-if="draft" class="animate-pulse">|</span>
                 </div>
                 <span class="flex items-center rounded-[10px] bg-amber-700 px-3 font-semibold text-white">Send</span>
@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
 
           <!-- The visitor's mouse -->
           <svg
-            class="absolute size-7 transition-all duration-[900ms] ease-in-out"
+            class="absolute size-7 transition-all duration-900 ease-in-out"
             :class="cursor.visible ? 'opacity-100' : 'opacity-0'"
             :style="{ left: `${cursor.x}px`, top: `${cursor.y}px` }"
             viewBox="0 0 24 24"
